@@ -4,7 +4,9 @@
   "description": "SiteForge — EP002 of 60 Dev Minutes: questionnaire → three concepts → CVI → functional website, CMS, hosting and domains.",
   "license": "UNLICENSED",
   "packageManager": "pnpm@10.28.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "pnpm -r --parallel --filter ./apps/* dev",
     "build": "pnpm -r --filter ./packages/* --filter ./apps/* build",
@@ -15,5 +17,13 @@
     "db:migrate:local": "pnpm --filter @siteforge/api exec wrangler d1 migrations apply DB --local",
     "deploy:staging": "node scripts/deploy-staging.mjs",
     "safety": "node scripts/check-public-safety.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "eslint": "^9.39.5",
+    "prettier": "3.10.1",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "4.1.12"
   }
 }
