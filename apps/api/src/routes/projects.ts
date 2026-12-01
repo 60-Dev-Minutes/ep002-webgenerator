@@ -138,19 +138,28 @@ projects.post("/:p/concept-jobs", async (c) => {
   const ctx = tctx(c);
   const idem = idempotencyKey(c);
   const { confirmCredit } = await body(c, z.object({ confirmCredit: z.boolean().default(false) }).strict());
+  const replay = await replayed(c, "concepts", idem);
+  if (replay) return replay;
   if (!(await flagEnabled(c.env.DB, "ai_generation"))) throw new AppError("FEATURE_DISABLED", "Generation is paused right now. Please try again later.");
   const draft = await getDraft(ctx, p.id);
   const parsed = QuestionnaireSubmitSchema.safeParse(draft ? JSON.parse(draft.data_json) : {});
   if (!parsed.success) throw new AppError("VALIDATION_FAILED", "Complete the required questions first", { fieldErrors: Object.fromEntries(parsed.error.issues.map((i) => [i.path.join("."), [i.message]])) });
   const snap = await snapshotQuestionnaire(ctx, p.id, QUESTIONNAIRE_SCHEMA_VERSION, parsed.data);
   // First concept batch per project is included; later batches cost one credit (confirmed by the user).
-  const priorBatches = await first<{ n: number }>(c.env.DB, "SELECT COUNT(DISTINCT batch_id) AS n FROM concepts WHERE tenant_id = ? AND project_id = ?", ctx.tenantId, p.id);
+  // The free allowance is per tenant (archived projects included): one concept batch. Jobs that already ran AI count.
+  const priorBatches = await first<{ n: number }>(c.env.DB, "SELECT (SELECT COUNT(DISTINCT batch_id) FROM concepts WHERE tenant_id = ?) + (SELECT COUNT(*) FROM jobs j WHERE j.tenant_id = ? AND j.kind = 'concepts' AND j.status IN ('queued','running','waiting')) AS n", ctx.tenantId, ctx.tenantId);
   const needsCredit = (priorBatches?.n ?? 0) > 0;
   if (needsCredit && !confirmCredit) throw new AppError("ENTITLEMENT_REQUIRED", "New concepts cost 1 credit. Confirm to continue.", { fieldErrors: { confirmCredit: ["required"] } });
   const o = ops(c.env);
   const res = await createJob(c.env.DB, { perTenant: o.maxJobsPerTenant, global: o.maxJobsGlobal }, { tenantId: ctx.tenantId, projectId: p.id, kind: "concepts", idempotencyKey: idem, input: { snapshotId: snap.id, batchId: `bat_${(await sha256Hex(`${ctx.tenantId}:${idem}`)).slice(0, 26)}` }, createdBy: ctx.userId });
   return handleJobCreate(c, res, p.id, needsCredit ? 1 : 0, ["draft", "concepts_ready", "selected", "demo_ready"], "concepts_pending");
 });
+
+/** An exact replay of an Idempotency-Key returns the original job before any allowance/credit decision. */
+async function replayed(c: C, kind: string, idem: string) {
+  const j = await first<{ id: string; status: string }>(c.env.DB, "SELECT id, status FROM jobs WHERE tenant_id = ? AND kind = ? AND idempotency_key = ?", tctx(c).tenantId, kind, idem);
+  return j ? c.json({ jobId: j.id, status: j.status, existing: true }, 202) : null;
+}
 
 /** Shared: idempotency outcomes → HTTP, credit debit exactly once, kick off the workflow. */
 export async function handleJobCreate(
@@ -204,10 +213,17 @@ projects.post("/:p/concepts/:c/select", async (c) => {
   const ctx = tctx(c);
   const idem = idempotencyKey(c);
   const { confirmCredit } = await body(c, z.object({ confirmCredit: z.boolean().default(false) }).strict());
+  const replay = await replayed(c, "build", idem);
+  if (replay) return replay;
   const concept = await getConcept(c.env.DB, ctx.tenantId, c.req.param("c"));
   if (!concept || concept.project_id !== p.id) throw new AppError("NOT_FOUND", "Concept not found");
   if (concept.snapshot_id !== p.concept_snapshot_id) throw new AppError("INVALID_STATE", "This concept is from an older questionnaire. Generate new concepts or pick a current one.");
-  const priorBuilds = await first<{ n: number }>(c.env.DB, "SELECT COUNT(*) AS n FROM jobs WHERE tenant_id = ? AND project_id = ? AND kind = 'build' AND status = 'succeeded'", ctx.tenantId, p.id);
+  // One free build per tenant. Builds that succeeded, or were cancelled/failed after AI was spent, use it up.
+  const priorBuilds = await first<{ n: number }>(
+    c.env.DB,
+    "SELECT COUNT(*) AS n FROM jobs j WHERE j.tenant_id = ? AND j.kind = 'build' AND (j.status = 'succeeded' OR EXISTS (SELECT 1 FROM cost_ledger k WHERE k.job_id = j.id AND k.cost_micros > 0))",
+    ctx.tenantId,
+  );
   const needsCredit = (priorBuilds?.n ?? 0) > 0;
   if (needsCredit && !confirmCredit) throw new AppError("ENTITLEMENT_REQUIRED", "Building a different concept costs 1 credit. Confirm to continue.", { fieldErrors: { confirmCredit: ["required"] } });
   const o = ops(c.env);
@@ -240,6 +256,12 @@ jobs.post("/:j/cancel", async (c) => {
   if (j.kind === "domain_order") throw new AppError("INVALID_STATE", "Domain orders can't be cancelled once started");
   if (!(await transitionJob(c.env.DB, j.id, ["queued", "running", "waiting"], "cancelled"))) throw new AppError("INVALID_STATE", "Job already finished");
   c.executionCtx.waitUntil(c.env.JOBS.cancelJob(j.id));
+  if (j.kind === "deploy" || j.kind === "build") {
+    const depId = j.kind === "deploy" ? (JSON.parse(j.input_json) as { deploymentId?: string }).deploymentId : null;
+    await c.env.DB.prepare(
+      "UPDATE deployments SET status = 'failed', failure_class = 'CANCELLED', failure_message = 'Cancelled by user', completed_at = ?, updated_at = ? WHERE tenant_id = ? AND status IN ('requested','allocating','uploading','verifying') AND (id = ? OR intent_key = ?)",
+    ).bind(new Date().toISOString(), new Date().toISOString(), ctx.tenantId, depId, `${j.id}:demo`).run();
+  }
   await auditCtx(ctx, "job.cancel", "success", { type: "job", id: j.id });
   return c.json({ status: "cancelled" });
 });

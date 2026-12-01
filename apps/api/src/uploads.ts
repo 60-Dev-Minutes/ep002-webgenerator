@@ -100,12 +100,22 @@ const SVG_ATTRS = /^(xmlns(:xlink)?|version|id|class|viewbox|width|height|x|y|x1
 /** Strict SVG allowlist: no scripts, event handlers, foreignObject, external references, animation or styles. */
 function svg(b: Uint8Array): ValidatedImage {
   const text = new TextDecoder("utf-8", { fatal: true }).decode(b);
-  if (/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet|<style|<script|<foreignObject|<animate|<set\b|<iframe|<image\b|javascript:|data:|@import/i.test(text)) throw new UploadRejected("SVG contains disallowed content");
-  const tags = text.matchAll(/<\s*([a-zA-Z][\w:-]*)([^>]*)>/g);
+  if (/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet|<style|<script|<foreignObject|<animate|<set\b|<iframe|<image\b|javascript:|data:|@import|&#|\bon[a-z]+\s*=/i.test(text)) throw new UploadRejected("SVG contains disallowed content");
+  // Quote-aware tokenizer: every character must belong to a recognised tag, comment, closing tag or text.
+  // Anything the scanner can't account for is rejected (fail closed).
+  const TOKEN = /<\?xml[^>]*\?>|<!--[\s\S]*?-->|<\/\s*[a-zA-Z][\w:-]*\s*>|<\s*([a-zA-Z][\w:-]*)((?:\s+[\w:-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*\/?>|[^<]+/gy;
+  const tags: RegExpExecArray[] = [];
+  let pos = 0;
+  for (let m = TOKEN.exec(text); m; m = TOKEN.exec(text)) {
+    if (m.index !== pos) break;
+    pos = TOKEN.lastIndex;
+    if (m[1]) tags.push(m);
+  }
+  if (pos !== text.length) throw new UploadRejected("SVG markup could not be parsed safely");
   for (const m of tags) {
     const name = m[1]!.toLowerCase();
     if (!SVG_ELEMENTS.has(name)) throw new UploadRejected(`SVG element <${name}> is not allowed`);
-    for (const a of m[2]!.matchAll(/([\w:-]+)\s*=\s*("[^"]*"|'[^']*')/g)) {
+    for (const a of (m[2] ?? "").matchAll(/([\w:-]+)\s*=\s*("[^"]*"|'[^']*')/g)) {
       const attr = a[1]!.toLowerCase();
       if (!SVG_ATTRS.test(attr)) throw new UploadRejected(`SVG attribute ${attr} is not allowed`);
       const v = a[2]!.slice(1, -1).trim();

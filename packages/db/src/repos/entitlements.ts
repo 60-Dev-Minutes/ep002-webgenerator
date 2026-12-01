@@ -16,6 +16,8 @@ export interface EntitlementRow {
   status: "active" | "grace" | "expired" | "revoked";
 }
 
+const GRACE_CAPABILITIES: Capability[] = ["source_export", "cvi_download_commercial"];
+
 /**
  * Resolve effective capabilities. Rules:
  *  - Only entitlements recorded for the *current* environment count.
@@ -25,12 +27,16 @@ export interface EntitlementRow {
 export async function resolveEntitlements(db: D1Database, tenantId: string, environment: RuntimeEnvironment): Promise<EntitlementView> {
   const now = nowIso();
   const rows = await all<EntitlementRow>(db, "SELECT * FROM entitlements WHERE tenant_id = ? AND environment = ? AND status IN ('active','grace')", tenantId, environment);
-  const effective = rows.filter((r) => {
+  const usable = rows.filter((r) => {
     if (environment === "production" && r.test_mode === 1) return false;
     if (r.source === "admin_test" && environment === "production") return false;
     if (r.status === "active") return !r.valid_until || r.valid_until > now;
     return !!r.grace_until && r.grace_until > now;
   });
+  // A paid plan in grace (cancelled / past due) keeps only access to what was already granted: export and the
+  // commercial brand kit. It does NOT keep hosting, domains or new AI work.
+  const paidGrace = usable.filter((r) => r.status === "grace" && (r.plan === "starter" || r.plan === "business"));
+  const effective = usable.filter((r) => !paidGrace.includes(r));
   const plans = effective.map((r) => r.plan);
   if (!plans.includes("free")) plans.push("free");
   const sponsored = rows.find((r) => r.source === "sponsored");
@@ -43,7 +49,11 @@ export async function resolveEntitlements(db: D1Database, tenantId: string, envi
   return {
     plan: order.find((p) => plans.includes(p)) ?? "free",
     sources: [...new Set(effective.map((r) => r.source))],
-    capabilities: capabilitiesFor(plans),
+    capabilities: (() => {
+      const caps = new Set(capabilitiesFor(plans));
+      if (paidGrace.length) for (const c of GRACE_CAPABILITIES) caps.add(c);
+      return [...caps];
+    })(),
     environment,
     testMode: effective.some((r) => r.test_mode === 1 && (r.plan === "starter" || r.plan === "business")),
     credits: { balance: await creditBalance(db, tenantId) },

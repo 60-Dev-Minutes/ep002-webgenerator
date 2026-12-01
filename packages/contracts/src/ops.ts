@@ -12,6 +12,8 @@ export const OpsConfigSchema = z
     fxUsdPerNzd: z.number().positive().nullable().default(null),
     fxDate: z.iso.date().nullable().default(null),
     fxMaxAgeDays: z.number().int().positive().default(35),
+    /** Per-tenant daily AI cap in USD (protects the shared budget). */
+    tenantDailyAiCapUsd: z.number().positive().default(3),
     maxJobsPerTenant: z.number().int().positive().default(1),
     maxJobsGlobal: z.number().int().positive().default(2),
     freeProjectsPerAccount: z.number().int().positive().default(1),

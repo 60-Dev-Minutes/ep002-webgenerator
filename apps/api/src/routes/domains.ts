@@ -137,7 +137,7 @@ domains.post("/:p/domains/connect", async (c) => {
   } catch (e) {
     if (String(e).includes("UNIQUE")) {
       await auditCtx(ctx, "domain.connect", "denied", { type: "domain", id: host.ascii }, { reason: "hostname_in_use" });
-      throw new AppError("CONFLICT", "This domain is already connected to a site");
+      throw new AppError("CONFLICT", "This domain is already connected (or already pending in your account)");
     }
     throw e;
   }
@@ -151,6 +151,8 @@ domains.post("/:p/domains/:d/verify", async (c) => {
   const ctx = tctx(c);
   const d = await first<{ id: string; project_id: string; hostname: string; status: string; verification_token: string }>(c.env.DB, "SELECT id, project_id, hostname, status, verification_token FROM domains WHERE id = ? AND tenant_id = ?", c.req.param("d"), ctx.tenantId);
   if (!d || d.project_id !== p.id || d.status === "detached") throw new AppError("NOT_FOUND", "Domain not found");
+  const owner = await first<{ tenant_id: string }>(c.env.DB, "SELECT tenant_id FROM domains WHERE hostname = ? AND status IN ('verified','dns_pending','tls_pending','active') AND id <> ?", d.hostname, d.id);
+  if (owner) throw new AppError("CONFLICT", "This domain is already connected to another site");
   const txt = await c.env.JOBS.txtRecords(verificationRecordName(d.hostname));
   const proven = txt.includes(`siteforge-verify=${d.verification_token}`);
   if (!proven) {
@@ -159,7 +161,12 @@ domains.post("/:p/domains/:d/verify", async (c) => {
   }
   const pages = await first<{ name: string; subdomain: string | null }>(c.env.DB, "SELECT name, subdomain FROM pages_projects WHERE project_id = ? AND environment = 'live' AND status = 'active'", p.id);
   if (!pages) {
-    await run(c.env.DB, "UPDATE domains SET status = 'verified', last_checked_at = ?, updated_at = ? WHERE id = ?", nowIso(), nowIso(), d.id);
+    try {
+      await run(c.env.DB, "UPDATE domains SET status = 'verified', last_checked_at = ?, updated_at = ? WHERE id = ?", nowIso(), nowIso(), d.id);
+    } catch (e) {
+      if (String(e).includes("UNIQUE")) throw new AppError("CONFLICT", "This domain is already connected to another site");
+      throw e;
+    }
     return c.json({ status: "verified", verified: true, message: "Ownership verified. The domain will be attached when the site goes live." });
   }
   const st = await c.env.JOBS.customDomainAssociate(pages.name, d.hostname);

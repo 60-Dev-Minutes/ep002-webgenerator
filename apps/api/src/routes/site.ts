@@ -160,6 +160,10 @@ site.post("/:p/ai-edits/:j/apply", async (c) => {
   const parsedOps = z.array(PatchOpSchema).max(100).safeParse(result.proposal?.ops);
   if (!parsedOps.success) throw new AppError("VALIDATION_FAILED", "This proposal contains changes that aren't allowed and can't be applied");
   const ops_ = parsedOps.data;
+  const entNow = await resolveEntitlements(c.env.DB, ctx.tenantId, c.env.ENVIRONMENT);
+  if (!entNow.capabilities.includes("cms_full") && ops_.some((o) => ["add_section", "remove_section", "set_theme", "move_section"].includes(o.op))) {
+    throw new AppError("ENTITLEMENT_REQUIRED", "This proposal changes layout or theme, which needs Sponsored Starter or a paid plan");
+  }
   if (ops_.length === 0) throw new AppError("VALIDATION_FAILED", "The proposal has no changes to apply");
   const base = (await getRevisionByVersion(c.env.DB, ctx.tenantId, p.id, result.baseVersion))!;
   const next = applyPatch(SiteSchema.parse(JSON.parse(base.site_json)), ops_);

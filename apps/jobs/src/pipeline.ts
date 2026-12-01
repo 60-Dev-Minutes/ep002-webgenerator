@@ -58,8 +58,8 @@ async function withBudget<T>(d: Deps, job: JobRow, stage: string, estimateMicros
   if (d.text.name !== "fixture") {
     const cap = dailyAiCapMicros(d.ops);
     if (cap.capMicros === 0) throw new FatalJobError("BUDGET_EXHAUSTED", `AI budget unavailable: ${cap.reason ?? "cap is zero"}`);
-    const r = await reserveBudget(d.db, { dailyCapMicros: cap.capMicros }, { tenantId: job.tenant_id, jobId: job.id, operationKey: `${job.id}:${stage}:${crypto.randomUUID()}`, micros: estimateMicros });
-    if (r.result === "insufficient") throw new FatalJobError("BUDGET_EXHAUSTED", "Today's AI budget is used up. The job can be retried tomorrow.");
+    const r = await reserveBudget(d.db, { dailyCapMicros: cap.capMicros, tenantDailyCapMicros: Math.round(d.ops.tenantDailyAiCapUsd * 1_000_000) }, { tenantId: job.tenant_id, jobId: job.id, operationKey: `${job.id}:${stage}:${crypto.randomUUID()}`, micros: estimateMicros });
+    if (r.result === "insufficient") throw new FatalJobError("BUDGET_EXHAUSTED", "The daily AI allowance is used up (yours or the platform's). The job can be retried tomorrow.");
     reservationId = r.reservationId;
   }
   let spent = 0;

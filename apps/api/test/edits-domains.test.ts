@@ -59,8 +59,8 @@ describe("external domain connection (A11)", () => {
     expect(d.instructions.verify.name).toBe("_siteforge-verify.www.unproven-example.com");
     const v = (await (await api(`/api/v1/projects/${a.projectId}/domains/${d.id}/verify`, { method: "POST", cookie: a.cookie, json: {} })).json()) as { verified: boolean };
     expect(v.verified).toBe(false); // no TXT record → not verified
-    // Cross-tenant: B can't claim a hostname A has attached
-    expect((await api(`/api/v1/projects/${b.projectId}/domains/connect`, { method: "POST", cookie: b.cookie, json: { domain: "WWW.Unproven-Example.com." } })).status).toBe(409);
+    // Unproven claims don't block others (no hostname squatting): B may also start a claim
+    expect((await api(`/api/v1/projects/${b.projectId}/domains/connect`, { method: "POST", cookie: b.cookie, json: { domain: "WWW.Unproven-Example.com." } })).status).toBe(201);
     // B can't verify or detach A's domain
     expect((await api(`/api/v1/projects/${b.projectId}/domains/${d.id}/verify`, { method: "POST", cookie: b.cookie, json: {} })).status).toBe(404);
     expect((await api(`/api/v1/projects/${a.projectId}/domains/${d.id}`, { method: "DELETE", cookie: b.cookie })).status).toBe(404);
@@ -69,9 +69,14 @@ describe("external domain connection (A11)", () => {
     await env.DB.prepare("UPDATE domains SET verification_token = 'TESTTOKEN' WHERE id = ?").bind(c2.id).run();
     const v2 = (await (await api(`/api/v1/projects/${a.projectId}/domains/${c2.id}/verify`, { method: "POST", cookie: a.cookie, json: {} })).json()) as { verified: boolean };
     expect(v2.verified).toBe(true);
-    // Detach releases the hostname
+    // Once A has PROVEN www.proven-example.com, B can't take it over even with a claim of its own
+    const bc = (await (await api(`/api/v1/projects/${b.projectId}/domains/connect`, { method: "POST", cookie: b.cookie, json: { domain: "www.proven-example.com" } })).json()) as { id: string };
+    await env.DB.prepare("UPDATE domains SET verification_token = 'TESTTOKEN' WHERE id = ?").bind(bc.id).run();
+    expect((await api(`/api/v1/projects/${b.projectId}/domains/${bc.id}/verify`, { method: "POST", cookie: b.cookie, json: {} })).status).toBe(409);
+    // A duplicate pending claim in the same tenant is rejected
+    expect((await api(`/api/v1/projects/${a.projectId}/domains/connect`, { method: "POST", cookie: a.cookie, json: { domain: "www.unproven-example.com" } })).status).toBe(409);
+    // Detach works and is tenant-scoped
     expect((await api(`/api/v1/projects/${a.projectId}/domains/${d.id}`, { method: "DELETE", cookie: a.cookie })).status).toBe(200);
-    expect((await api(`/api/v1/projects/${b.projectId}/domains/connect`, { method: "POST", cookie: b.cookie, json: { domain: "www.unproven-example.com" } })).status).toBe(201);
   });
 });
 
@@ -94,5 +99,61 @@ describe("draft previews don't leak (A16)", () => {
     // Another tenant can't mint a token for this project
     const other = await paidUser("preview-b@example.test");
     expect((await api(`/api/v1/projects/${u.projectId}/preview-token`, { method: "POST", cookie: other.cookie, json: { version: 1 } })).status).toBe(404);
+  });
+});
+
+
+describe("security review regressions", () => {
+  it("M4: SVG with an event handler hidden behind a quoted '>' is rejected", async () => {
+    const u = await paidUser("svg@example.test");
+    const up = (svg: string) => {
+      const fd = new FormData();
+      fd.append("file", new File([svg], "x.svg"));
+      fd.append("purpose", "photo");
+      fd.append("rightsAttested", "true");
+      return api(`/api/v1/projects/${u.projectId}/assets`, { method: "POST", cookie: u.cookie, body: fd });
+    };
+    expect((await up(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" x=">" onload="alert(document.domain)"></svg>`)).status).toBe(415);
+    expect((await up(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="1" height="1" fill="#000" /><a href="javascript:x">x</a></svg>`)).status).toBe(415);
+    expect((await up(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#123456"/></svg>`)).status).toBe(201);
+  });
+
+  it("M3: admin TOTP verification locks after 5 attempts", async () => {
+    const cookie = await signIn("totp-lock@example.test");
+    const me = (await (await api("/api/v1/me", { cookie })).json()) as { id: string };
+    await env.DB.prepare("INSERT INTO platform_admins (user_id, role, created_at) VALUES (?, 'admin', ?)").bind(me.id, new Date().toISOString()).run();
+    await api("/api/v1/admin/mfa/enroll", { method: "POST", cookie, json: {} });
+    const codes = [] as number[];
+    for (let i = 0; i < 6; i++) codes.push((await api("/api/v1/admin/mfa/verify", { method: "POST", cookie, json: { code: "000000" } })).status);
+    expect(codes.slice(0, 5).every((x) => x === 403)).toBe(true);
+    expect(codes[5]).toBe(429);
+  });
+
+  it("L7: AI proposals can't bypass plan limits on layout/theme changes", async () => {
+    await seedFlags();
+    const cookie = await signIn("free-ai@example.test");
+    const me = (await (await api("/api/v1/me", { cookie })).json()) as { tenantId: string };
+    const p = (await (await api("/api/v1/projects", { method: "POST", cookie, json: { name: "Free" } })).json()) as { id: string };
+    await seedRevision(me.tenantId, p.id);
+    const jid = await proposal(me.tenantId, p.id, 1, [{ op: "set_theme", theme: { radius: "pill" } }]);
+    expect((await api(`/api/v1/projects/${p.id}/ai-edits/${jid}/apply`, { method: "POST", cookie, json: {} })).status).toBe(403);
+  });
+
+  it("H2: the free concept allowance is per tenant, not per project", async () => {
+    await seedFlags();
+    const cookie = await signIn("allowance@example.test");
+    const me = (await (await api("/api/v1/me", { cookie })).json()) as { tenantId: string };
+    const p1 = (await (await api("/api/v1/projects", { method: "POST", cookie, json: { name: "One" } })).json()) as { id: string };
+    // Simulate a used free batch on a project that was then archived
+    const snap = `qsn_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO questionnaire_snapshots (id, tenant_id, project_id, version, schema_version, data_json, data_hash, created_by, created_at) VALUES (?,?,?,1,1,'{}','h','t',?)").bind(snap, me.tenantId, p1.id, new Date().toISOString()),
+      env.DB.prepare("INSERT INTO concepts (id, tenant_id, project_id, snapshot_id, batch_id, ordinal, brief_json, desktop_key, mobile_key, generation_job_id, source, created_at) VALUES (?,?,?,?, 'bat_used', 1, '{}', 'k', 'k', 'job', 'fixture', ?)").bind(`cpt_${snap}`, me.tenantId, p1.id, snap, new Date().toISOString()),
+    ]);
+    expect((await api(`/api/v1/projects/${p1.id}`, { method: "DELETE", cookie })).status).toBe(204);
+    const p2 = (await (await api("/api/v1/projects", { method: "POST", cookie, json: { name: "Two" } })).json()) as { id: string };
+    await api(`/api/v1/projects/${p2.id}/questionnaire`, { method: "PUT", cookie, json: { baseVersion: 0, data: { businessName: "Two", description: "A business description that is long enough.", goals: ["leads"], defaultLocale: "en-NZ", locales: ["en-NZ"] } } });
+    const r = await api(`/api/v1/projects/${p2.id}/concept-jobs`, { method: "POST", cookie, json: {}, idem: "allowance-0001" });
+    expect(r.status).toBe(403); // needs explicit credit confirmation: the free batch was already used
   });
 });

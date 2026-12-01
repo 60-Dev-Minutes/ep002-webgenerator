@@ -41,7 +41,7 @@ export async function listAssets(ctx: TenantCtx, projectId: string): Promise<Ass
 }
 
 export async function projectUploadBytes(ctx: TenantCtx, projectId: string): Promise<number> {
-  const r = await first<{ n: number | null }>(ctx.db, "SELECT SUM(size_bytes) AS n FROM assets WHERE tenant_id = ? AND project_id = ? AND source = 'upload' AND deleted_at IS NULL", ctx.tenantId, projectId);
+  const r = await first<{ n: number | null }>(ctx.db, "SELECT SUM(size_bytes) AS n FROM assets WHERE tenant_id = ? AND project_id = ? AND source = 'upload'" /* deleted-but-not-purged bytes still count */, ctx.tenantId, projectId);
   return r?.n ?? 0;
 }
 

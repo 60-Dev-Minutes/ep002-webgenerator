@@ -229,5 +229,9 @@ export default {
     }
     // Enquiry retention
     await run(env.DB, "DELETE FROM enquiries WHERE retention_expires_at < ?", nowIso());
+    // Rate-limit windows older than a day
+    await run(env.DB, "DELETE FROM rate_limits WHERE window_start < ?", Math.floor(Date.now() / 1000 / 3600) - 48);
+    // Unproven domain claims expire after 72 h so they can't squat a hostname
+    await run(env.DB, "UPDATE domains SET status = 'failed', updated_at = ? WHERE status = 'pending_verification' AND created_at < ?", nowIso(), new Date(Date.now() - 72 * 3600_000).toISOString());
   },
 } satisfies ExportedHandler<JobsEnv>;

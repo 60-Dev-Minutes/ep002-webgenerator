@@ -33,7 +33,8 @@ async function allowedOrigin(db: D1Database, projectId: string, origin: string |
   if (!origin) return null;
   let host: string;
   try { host = new URL(origin).hostname; } catch { return null; }
-  const pages = await first<{ n: number }>(db, "SELECT COUNT(*) AS n FROM pages_projects WHERE project_id = ? AND status = 'active' AND (? = name || '.pages.dev' OR ? LIKE '%.' || name || '.pages.dev')", projectId, host, host);
+  // Match the Pages subdomain Cloudflare actually assigned (stored at provisioning), never a name we derive ourselves.
+  const pages = await first<{ n: number }>(db, "SELECT COUNT(*) AS n FROM pages_projects WHERE project_id = ? AND status = 'active' AND subdomain IS NOT NULL AND (? = subdomain OR substr(?, -length(subdomain) - 1) = '.' || subdomain)", projectId, host, host);
   if ((pages?.n ?? 0) > 0) return origin;
   const dom = await first<{ n: number }>(db, "SELECT COUNT(*) AS n FROM domains WHERE project_id = ? AND hostname = ? AND status = 'active'", projectId, host);
   return (dom?.n ?? 0) > 0 ? origin : null;
@@ -76,13 +77,15 @@ app.post("/api/v1/public/sites/:site/enquiries", async (c) => {
   const origin = await allowedOrigin(c.env.DB, site.project_id, c.req.header("Origin"));
   if (origin) { c.header("Access-Control-Allow-Origin", origin); c.header("Vary", "Origin"); }
   const ops = parseOpsConfig(c.env.OPS_CONFIG);
-  const ip = c.req.header("cf-connecting-ip") ?? "unknown";
-  if (await limited(c.env.DB, `enq:${site.project_id}:${await sha256Hex(ip)}`, ops.formSubmissionsPerMinutePerIp)) return c.json({ error: { code: "RATE_LIMITED", message: "Too many messages, try again shortly" } }, 429);
-  if (await limited(c.env.DB, `enq-global`, 300)) return c.json({ error: { code: "RATE_LIMITED", message: "Busy, try again shortly" } }, 429);
   const len = Number(c.req.header("Content-Length") ?? "0");
   if (len > 16 * 1024) return c.json({ error: { code: "PAYLOAD_TOO_LARGE", message: "Message too long" } }, 413);
+  // Validate before counting, so junk can't consume rate-limit capacity.
   const parsed = Enquiry.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: { code: "VALIDATION_FAILED", message: "Please check the form" } }, 422);
+  const ip = c.req.header("cf-connecting-ip") ?? "unknown";
+  // Per site + IP, and per site overall. No platform-wide bucket: one site's flood can't block other sites.
+  if (await limited(c.env.DB, `enq:${site.project_id}:${await sha256Hex(ip)}`, ops.formSubmissionsPerMinutePerIp)) return c.json({ error: { code: "RATE_LIMITED", message: "Too many messages, try again shortly" } }, 429);
+  if (await limited(c.env.DB, `enq-site:${site.project_id}`, 60)) return c.json({ error: { code: "RATE_LIMITED", message: "Busy, try again shortly" } }, 429);
   if (parsed.data.website) return c.json({ ok: true }); // honeypot: pretend success, store nothing
   // Demo/preview sites: simulate only. Live delivery requires a live site + paid entitlement + operator flag.
   const live = site.status === "live" && !!site.active_live_revision_id && (await flagEnabled(c.env.DB, "real_contact_forms"));

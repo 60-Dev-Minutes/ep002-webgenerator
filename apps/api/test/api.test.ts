@@ -247,11 +247,24 @@ describe("Stripe webhooks (A09)", () => {
     const r = (await (await api("/api/v1/webhooks/stripe", { method: "POST", body: live, headers: { "stripe-signature": await sign(live) } })).json()) as { ignored?: string };
     expect(r.ignored).toBe("environment_mismatch");
 
-    // cancellation → grace (export window), rights grant remains
-    await set(sub("canceled", "paid"));
+    // cancellation → grace anchored on Stripe's ended_at: export only, not hosting/domains; rights grant remains
+    const endedAt = Math.floor(Date.now() / 1000) - 3600;
+    await set({ ...sub("canceled", "paid"), ended_at: endedAt, canceled_at: endedAt });
     const e3 = ev("evt_3", "customer.subscription.deleted", { id: "sub_alice" });
     await api("/api/v1/webhooks/stripe", { method: "POST", body: e3, headers: { "stripe-signature": await sign(e3) } });
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM rights_grants WHERE tenant_id = ?").bind(me.tenantId).first<{ n: number }>())?.n).toBe(1);
+    const graced = (await (await api("/api/v1/entitlements", { cookie: A })).json()) as { plan: string; capabilities: string[] };
+    expect(graced.plan).toBe("free");
+    expect(graced.capabilities).toContain("source_export");
+    expect(graced.capabilities).not.toContain("custom_domain");
+    expect(graced.capabilities).not.toContain("live_hosting");
+    const g1 = await env.DB.prepare("SELECT grace_until FROM entitlements WHERE provider_ref = 'sub_alice'").first<{ grace_until: string }>();
+    // Re-delivering events later can't extend the grace window (H1)
+    const e4 = ev("evt_4", "customer.subscription.updated", { id: "sub_alice" });
+    await api("/api/v1/webhooks/stripe", { method: "POST", body: e4, headers: { "stripe-signature": await sign(e4) } });
+    const g2 = await env.DB.prepare("SELECT grace_until FROM entitlements WHERE provider_ref = 'sub_alice'").first<{ grace_until: string }>();
+    expect(g2!.grace_until).toBe(g1!.grace_until);
+    expect(g1!.grace_until.slice(0, 13)).toBe(new Date((endedAt + 30 * 86400) * 1000).toISOString().slice(0, 13));
   });
 });
 

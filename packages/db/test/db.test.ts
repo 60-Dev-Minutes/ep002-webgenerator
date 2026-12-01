@@ -63,6 +63,17 @@ describe("budget", () => {
   });
 });
 
+describe("per-tenant budget cap", () => {
+  it("one tenant can't consume the shared daily budget", async () => {
+    const a = await user("A");
+    const b = await user("B");
+    const cfg = { dailyCapMicros: 100_000_000, tenantDailyCapMicros: 5_000_000 };
+    const ra = await Promise.all([0, 1, 2].map((i) => reserveBudget(env.DB, cfg, { tenantId: a.tenantId, jobId: null, operationKey: `ta-${a.tenantId}-${i}`, micros: 2_000_000 })));
+    expect(ra.filter((r) => r.result === "applied").length).toBe(2);
+    expect((await reserveBudget(env.DB, cfg, { tenantId: b.tenantId, jobId: null, operationKey: `tb-${b.tenantId}`, micros: 2_000_000 })).result).toBe("applied");
+  });
+});
+
 describe("jobs", () => {
   it("enforces per-tenant concurrency and idempotency", async () => {
     const a = await user("A");

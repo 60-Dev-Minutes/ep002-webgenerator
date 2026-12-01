@@ -36,6 +36,8 @@ export async function applyCredit(db: D1Database, tenantId: string, operationKey
 export interface BudgetConfig {
   /** Aggregate daily cap for AI spend across all tenants, USD micro-dollars. */
   dailyCapMicros: number;
+  /** Per-tenant daily cap, so one account can't exhaust the shared budget. */
+  tenantDailyCapMicros?: number;
 }
 
 const ACTIVE_SPEND = `COALESCE(SUM(CASE status WHEN 'reserved' THEN reserved_micros WHEN 'settled' THEN settled_micros ELSE 0 END), 0)`;
@@ -53,8 +55,10 @@ export async function reserveBudget(
     `INSERT INTO budget_reservations (id, tenant_id, job_id, operation_key, day, reserved_micros, status, created_at, updated_at)
      SELECT ?, ?, ?, ?, ?, ?, 'reserved', ?, ?
      WHERE (SELECT ${ACTIVE_SPEND} FROM budget_reservations WHERE day = ?) + ? <= ?
+       AND (SELECT ${ACTIVE_SPEND} FROM budget_reservations WHERE day = ? AND tenant_id = ?) + ? <= ?
      ON CONFLICT(operation_key) DO NOTHING`,
     id, r.tenantId, r.jobId, r.operationKey, day, r.micros, now, now, day, r.micros, cfg.dailyCapMicros,
+    day, r.tenantId, r.micros, cfg.tenantDailyCapMicros ?? cfg.dailyCapMicros,
   );
   if (changes === 1) return { result: "applied", reservationId: id };
   const existing = await first<{ id: string }>(db, "SELECT id FROM budget_reservations WHERE operation_key = ?", r.operationKey);

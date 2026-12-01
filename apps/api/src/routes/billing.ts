@@ -6,6 +6,14 @@ import { first, run, all, newId, nowIso, addSeconds, upsertStripeEntitlement, au
 import type { AppContext, ApiEnv } from "../env.js";
 import { body, idempotencyKey, ops, requireUser, tctx } from "../http.js";
 
+/** Fixed-window limiter: true if this key hasn't been used in the current window. */
+export async function allowOnce(db: D1Database, key: string, windowS: number, max = 1): Promise<boolean> {
+  const win = Math.floor(Date.now() / 1000 / windowS);
+  await run(db, "INSERT INTO rate_limits (key, window_start, count) VALUES (?, ?, 1) ON CONFLICT(key, window_start) DO UPDATE SET count = count + 1", key, win);
+  const r = await first<{ count: number }>(db, "SELECT count FROM rate_limits WHERE key = ? AND window_start = ?", key, win);
+  return (r?.count ?? 0) <= max;
+}
+
 export const TERMS_VERSION = "draft-2026-12-01 (not yet legally reviewed)";
 
 export function stripe(env: ApiEnv): Stripe {
@@ -72,6 +80,8 @@ billing.post("/checkout", requireUser(), async (c) => {
 /** Return-page reconciliation: the redirect itself grants nothing; we ask Stripe for the authoritative state. */
 billing.post("/reconcile", requireUser(), async (c) => {
   const ctx = tctx(c);
+  // Each call hits the Stripe API: at most once per 30 s per tenant.
+  if (!(await allowOnce(c.env.DB, `reconcile:${ctx.tenantId}`, 30))) throw new AppError("RATE_LIMITED", "Please wait a moment and try again", { retryAfterSeconds: 30 });
   const sub = await first<{ stripe_subscription_id: string }>(c.env.DB, "SELECT stripe_subscription_id FROM subscriptions WHERE tenant_id = ? AND environment = ? ORDER BY updated_at DESC LIMIT 1", ctx.tenantId, c.env.ENVIRONMENT);
   if (sub) await reconcileSubscription(c.env, stripe(c.env), sub.stripe_subscription_id, null);
   const orders = await all<{ id: string; status: string; plan: string }>(c.env.DB, "SELECT id, status, plan FROM payment_orders WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 5", ctx.tenantId);
@@ -157,12 +167,18 @@ export async function reconcileSubscription(env: ApiEnv, s: Stripe, subscription
   const paid = invoice?.status === "paid" || (invoice?.amount_due ?? 1) === 0;
   const periodEnd = sub.items.data[0]?.current_period_end ? new Date(sub.items.data[0].current_period_end * 1000).toISOString() : null;
   const o = ops(env);
+  // Grace windows derive ONLY from Stripe's own timestamps, never from "now", so repeated reconciliation can't
+  // extend them. Grace exists only if the subscription was actually paid at least once.
+  const everPaid = paid || !!(await first<{ id: string }>(env.DB, "SELECT id FROM rights_grants WHERE tenant_id = ? AND payment_ref = ? LIMIT 1", tenantId, subscriptionId));
+  const iso = (unix: number | null | undefined) => (unix ? new Date(unix * 1000).toISOString() : null);
   let status: "active" | "grace" | "expired" | "revoked";
   let graceUntil: string | null = null;
   if ((sub.status === "active" || sub.status === "trialing") && paid) status = "active";
-  else if (sub.status === "past_due") { status = "grace"; graceUntil = addSeconds(nowIso(), 7 * 86400); }
-  else if (sub.status === "canceled" || sub.status === "unpaid" || sub.status === "incomplete_expired") { status = "grace"; graceUntil = addSeconds(nowIso(), o.exportGraceDays * 86400); }
-  else status = "expired"; // incomplete, paused: no paid entitlement until authoritative success
+  else if (sub.status === "past_due" && everPaid && periodEnd) { status = "grace"; graceUntil = addSeconds(periodEnd, 7 * 86400); }
+  else if ((sub.status === "canceled" || sub.status === "unpaid" || sub.status === "incomplete_expired") && everPaid) {
+    const endedAt = iso(sub.ended_at) ?? iso(sub.canceled_at) ?? periodEnd;
+    if (endedAt) { status = "grace"; graceUntil = addSeconds(endedAt, o.exportGraceDays * 86400); } else status = "expired";
+  } else status = "expired"; // incomplete, paused, or never paid: no paid entitlement until authoritative success
   const testMode = !sub.livemode;
   const environment = env.ENVIRONMENT;
   await upsertStripeEntitlement(env.DB, { tenantId, plan, environment, testMode, subscriptionId, status, validUntil: status === "active" ? periodEnd : null, graceUntil });

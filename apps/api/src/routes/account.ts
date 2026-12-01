@@ -107,6 +107,14 @@ admin.post("/mfa/enroll", requireRole, async (c) => {
 admin.post("/mfa/verify", requireRole, async (c) => {
   const u = c.get("user")!;
   const { code } = await body(c, z.object({ code: z.string().regex(/^\d{6}$/) }).strict());
+  // Brute-force protection: at most 5 attempts per user per 15 minutes (codes have ~10^6 space).
+  const win = Math.floor(Date.now() / 1000 / 900);
+  await run(c.env.DB, "INSERT INTO rate_limits (key, window_start, count) VALUES (?, ?, 1) ON CONFLICT(key, window_start) DO UPDATE SET count = count + 1", `totp:${u.id}`, win);
+  const attempts = await first<{ count: number }>(c.env.DB, "SELECT count FROM rate_limits WHERE key = ? AND window_start = ?", `totp:${u.id}`, win);
+  if ((attempts?.count ?? 0) > 5) {
+    await audit(c.env.DB, { actorType: "admin", actorId: u.id, action: "admin.mfa.locked", outcome: "denied", requestId: c.get("requestId") });
+    throw new AppError("RATE_LIMITED", "Too many attempts. Wait 15 minutes and try again.", { retryAfterSeconds: 900 });
+  }
   const row = await first<{ secret_enc: string; verified_at: string | null; last_counter: number }>(c.env.DB, "SELECT secret_enc, verified_at, last_counter FROM admin_totp WHERE user_id = ?", u.id);
   if (!row) throw new AppError("INVALID_STATE", "Set up an authenticator first");
   const counter = await verifyTotp(await unseal(c.env.AUTH_SECRET, row.secret_enc), code);
