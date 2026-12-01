@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261129.1",
-    "@siteforge/testing": "workspace:*"
+    "@siteforge/testing": "workspace:*",
+    "@types/node": "^22.20.7"
   }
 }

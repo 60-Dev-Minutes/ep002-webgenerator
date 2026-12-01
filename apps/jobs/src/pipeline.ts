@@ -381,9 +381,10 @@ export async function runDeploySteps(d: Deps, step: Step, job: JobRow, deploymen
 
     // Verify: the exact deployment URL serves our sentinel, is noindex, and has mobile viewport meta.
     let verified = false;
-    for (let attempt = 0; attempt < 8 && !verified; attempt++) {
+    // New Pages projects need ~1 minute (sometimes more) before their certificate serves. Up to ~12 minutes total.
+    for (let attempt = 0; attempt < 14 && !verified; attempt++) {
       verified = await step.do(`deploy_verify_${deploymentId}_${attempt}`, async () => verifyDeployment(d, uploaded.url, uploaded.siteId, uploaded.name, uploaded.providerDeploymentId));
-      if (!verified) await step.sleep(`deploy_wait_${deploymentId}_${attempt}`, 5000 * (attempt + 1));
+      if (!verified) await step.sleep(`deploy_wait_${deploymentId}_${attempt}`, Math.min(10_000 * (attempt + 1), 90_000));
     }
     if (!verified) throw new FatalJobError("VERIFY_FAILED", "The deployment did not pass verification in time");
     await step.do(`deploy_promote_${deploymentId}`, async () => {
