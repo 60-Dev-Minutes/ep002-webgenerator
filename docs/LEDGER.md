@@ -19,7 +19,7 @@ logged separately. All costs are recorded as measured. Estimates are labelled as
 | 1 | 2026-12-02 10:19–11:30 | Claude Opus 5.5 (Claude Code) | Spec review, repo, ADRs, contracts, renderer, D1 schema/repos, providers, generation, brand kit, jobs Worker, API Worker, public Worker, dashboard, tests, CI, docs | ~70 min wall clock | Local vertical slice works end to end with fixture providers |
 | 2 | 2026-12-02 11:40–11:56 | Claude Opus 5.5 (Claude Code) | Credential checks, staging D1 + migrations + seed (admin, flags), Stripe test prices + webhook, admin TOTP MFA, GitHub push, CI fixes (gitleaks licence, false positives) → CI green | ~16 min | Deploy blocked: token lacks R2/Pages/Registrar/DNS/Email permissions |
 | 3 | 2026-12-02 11:58–12:45 | Claude Opus 5.5 (Claude Code) | Staging deploy; real-provider spikes; real generation runs; CMS/AI edit/Stripe/export/domain verification on staging; 9 defects fixed; evidence and docs | ~47 min | Coverage 5 → 14 / 20 |
-| 4 | 2026-12-02 12:45–13:05 | Claude Opus 5.5 (Claude Code) + independent security-review subagent | A15/A16 tests, browser component/a11y/keyboard/RTL tests (2 overflow bugs fixed), independent security review | ~20 min | Coverage 14 → 18 / 20 |
+| 4 | 2026-12-02 12:45–13:25 | Claude Opus 5.5 (Claude Code) + independent security-review subagent (~256k tokens) | A15/A16 tests, browser component/a11y/keyboard/RTL tests (2 overflow bugs fixed), independent security review, all 12 findings fixed with regression tests, redeployed, CI green | ~40 min | Coverage 14 → 19 / 20; P0 gate 17/17 |
 
 ## Measurements (2026-12-02)
 
@@ -65,3 +65,6 @@ logged separately. All costs are recorded as measured. Estimates are labelled as
 14. Shell sourcing stripped quotes from the `OPS_CONFIG` JSON; explicit config errors and readiness checks added.
 15. The pricing disclaimer inherited `white-space: nowrap` and overflowed at 360 px (browser test).
 16. Long unbroken words could overflow headings on narrow screens; wrapping and hyphenation added.
+17–28. Independent security review: 2 High, 4 Medium, 3 Low, 3 suspected, all fixed
+    (`docs/evidence/SECURITY-REVIEW-2026-12-02.md`).
+29. An exact Idempotency-Key replay was evaluated against the free allowance before the idempotency lookup.
