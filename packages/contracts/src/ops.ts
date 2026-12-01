@@ -39,7 +39,15 @@ export type OpsConfig = z.infer<typeof OpsConfigSchema>;
 
 export function parseOpsConfig(raw: string | undefined): OpsConfig {
   if (!raw) return OpsConfigSchema.parse({});
-  return OpsConfigSchema.parse(JSON.parse(raw));
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    throw new Error("OPS_CONFIG is not valid JSON (check shell quoting when setting the secret)");
+  }
+  const r = OpsConfigSchema.safeParse(json);
+  if (!r.success) throw new Error(`OPS_CONFIG is invalid: ${r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
+  return r.data;
 }
 
 /** Daily AI cap in USD micro-dollars, or 0 (fail closed) if FX is missing or stale. */

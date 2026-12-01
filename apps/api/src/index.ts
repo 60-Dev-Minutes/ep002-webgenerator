@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { AppError } from "@siteforge/contracts";
+import { AppError, parseOpsConfig } from "@siteforge/contracts";
 import { getAsset, softDeleteAsset, auditCtx, all, first } from "@siteforge/db";
 import type { AppContext, ApiEnv } from "./env.js";
 import { createAuth } from "./auth.js";
@@ -18,7 +18,12 @@ app.onError((e, c) => errorResponse(c, e));
 app.get("/api/health", (c) => c.json({ ok: true, environment: c.env.ENVIRONMENT }));
 app.get("/api/ready", async (c) => {
   const db = await c.env.DB.prepare("SELECT 1 AS ok").first<{ ok: number }>().catch(() => null);
-  return c.json({ ok: db?.ok === 1 }, db?.ok === 1 ? 200 : 503);
+  let config = true;
+  try { parseOpsConfig(c.env.OPS_CONFIG); } catch { config = false; }
+  const authSecret = !!c.env.AUTH_SECRET && c.env.AUTH_SECRET.length >= 32;
+  const ok = db?.ok === 1 && config && authSecret;
+  // Booleans only: never reveal which secrets exist beyond pass/fail.
+  return c.json({ ok, checks: { database: db?.ok === 1, config, authSecret } }, ok ? 200 : 503);
 });
 
 // Better Auth (magic link, sessions, 2FA)
