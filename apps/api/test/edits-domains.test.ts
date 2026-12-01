@@ -74,3 +74,25 @@ describe("external domain connection (A11)", () => {
     expect((await api(`/api/v1/projects/${b.projectId}/domains/connect`, { method: "POST", cookie: b.cookie, json: { domain: "www.unproven-example.com" } })).status).toBe(201);
   });
 });
+
+describe("draft previews don't leak (A16)", () => {
+  it("serves drafts only via a signed, unexpired token, in an opaque-origin sandbox, never indexable", async () => {
+    const u = await paidUser("preview@example.test");
+    await seedRevision(u.tenantId, u.projectId);
+    const t = (await (await api(`/api/v1/projects/${u.projectId}/preview-token`, { method: "POST", cookie: u.cookie, json: { version: 1 } })).json()) as { url: string };
+    const ok = await api(t.url);
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("content-security-policy")).toMatch(/^sandbox allow-scripts;/);
+    expect(ok.headers.get("x-robots-tag")).toContain("noindex");
+    expect(await ok.text()).toContain("data-sf-section");
+    // Tampered signature / forged payload → 404 (no oracle)
+    const [b64, sig] = t.url.split("/")[2]!.split(".");
+    const flipped = sig!.slice(0, -1) + (sig!.endsWith("0") ? "1" : "0");
+    expect((await api(`/preview/${b64}.${flipped}/`)).status).toBe(404);
+    const forged = btoa(`${u.tenantId}.rev_other.9999999999`).replace(/=+$/, "");
+    expect((await api(`/preview/${forged}.${sig}/`)).status).toBe(404);
+    // Another tenant can't mint a token for this project
+    const other = await paidUser("preview-b@example.test");
+    expect((await api(`/api/v1/projects/${u.projectId}/preview-token`, { method: "POST", cookie: other.cookie, json: { version: 1 } })).status).toBe(404);
+  });
+});
