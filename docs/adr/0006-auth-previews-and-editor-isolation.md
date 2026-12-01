@@ -8,8 +8,13 @@
   are host-only, `HttpOnly`, `Secure`, `SameSite=Lax`, prefixed `sf`. Rate limits are stored in D1, keyed on
   `cf-connecting-ip`. The service refuses to start if `AUTH_SECRET` is missing. When public signup is closed, the
   response stays uniform, so it can't be used to discover which accounts exist.
-- **Admin** is a separate `platform_admins` role, invisible to everyone else (404), and requires TOTP 2FA. Mutations
-  need a session less than 10 minutes old and are audited. There is no impersonation.
+- **Admin** is a separate `platform_admins` role, invisible to everyone else (404). Better Auth's two-factor plugin
+  doesn't challenge magic-link sign-ins, so SiteForge enforces admin MFA itself (`apps/api/src/totp.ts`):
+  - RFC 6238 TOTP. The secret is sealed with AES-GCM (key derived from `AUTH_SECRET` via HKDF), and each code can be
+    used only once.
+  - Every admin route needs an enrolled, verified authenticator.
+  - Every admin **change** needs a TOTP step-up for the current session, valid 10 minutes.
+  - Enrollment needs a session less than 10 minutes old. Everything is audited. There is no impersonation.
 - **Draft previews** are rendered on request at `/preview/<signed-token>/…`. The token is an HMAC over
   tenant, revision and expiry, and lasts 15 minutes. Responses carry `Content-Security-Policy: sandbox allow-scripts`,
   so the draft runs in an **opaque origin**: it can't read dashboard cookies or call the API as the user, even if

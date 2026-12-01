@@ -6,6 +6,7 @@ import {
 } from "@siteforge/db";
 import type { AppContext } from "../env.js";
 import { body, ops, tctx, localMailer } from "../http.js";
+import { base32Encode, seal, unseal, verifyTotp } from "../totp.js";
 
 export const account = new Hono<AppContext>();
 
@@ -59,6 +60,10 @@ account.get("/projects-summary", async (c) => {
 
 export const admin = new Hono<AppContext>();
 
+/**
+ * Admin guard: platform role (else 404), enrolled + verified TOTP, and for mutations a TOTP step-up bound to this
+ * session within the last 10 minutes. Magic-link sign-in alone never grants admin power.
+ */
 const requireAdmin = (mutating: boolean): MiddlewareHandler<AppContext> => async (c, next) => {
   const u = c.get("user")!;
   const role = await platformRole(c.env.DB, u.id);
@@ -66,13 +71,55 @@ const requireAdmin = (mutating: boolean): MiddlewareHandler<AppContext> => async
     await audit(c.env.DB, { actorType: "user", actorId: u.id, action: `admin.${c.req.path}`, outcome: "denied", requestId: c.get("requestId") });
     throw new AppError("NOT_FOUND", "Not found");
   }
-  if (!u.twoFactorEnabled && c.env.ENVIRONMENT !== "local") throw new AppError("FORBIDDEN", "Admin access requires two-factor authentication");
+  const totp = await first<{ verified_at: string | null }>(c.env.DB, "SELECT verified_at FROM admin_totp WHERE user_id = ?", u.id);
+  if (!totp?.verified_at) throw new AppError("FORBIDDEN", "MFA_ENROLLMENT_REQUIRED: set up an authenticator app before using admin tools");
   if (mutating) {
-    const s = c.get("session")!;
-    if (Date.now() - s.createdAt.getTime() > 10 * 60_000) throw new AppError("FORBIDDEN", "Sign in again to confirm this admin action (re-authentication within 10 minutes)");
+    const step = await first<{ verified_until: string }>(c.env.DB, "SELECT verified_until FROM admin_stepups WHERE session_id = ? AND user_id = ?", c.get("session")!.id, u.id);
+    if (!step || step.verified_until < nowIso()) throw new AppError("FORBIDDEN", "MFA_STEPUP_REQUIRED: enter a code from your authenticator app to confirm admin changes");
   }
   await next();
 };
+
+/** MFA enrollment/step-up endpoints need only the platform role. */
+const requireRole: MiddlewareHandler<AppContext> = async (c, next) => {
+  if (!(await platformRole(c.env.DB, c.get("user")!.id))) throw new AppError("NOT_FOUND", "Not found");
+  await next();
+};
+
+admin.get("/mfa", requireRole, async (c) => {
+  const row = await first<{ verified_at: string | null }>(c.env.DB, "SELECT verified_at FROM admin_totp WHERE user_id = ?", c.get("user")!.id);
+  const step = await first<{ verified_until: string }>(c.env.DB, "SELECT verified_until FROM admin_stepups WHERE session_id = ?", c.get("session")!.id);
+  return c.json({ enrolled: !!row?.verified_at, pending: !!row && !row.verified_at, stepUpUntil: step && step.verified_until > nowIso() ? step.verified_until : null });
+});
+
+admin.post("/mfa/enroll", requireRole, async (c) => {
+  const u = c.get("user")!;
+  const row = await first<{ verified_at: string | null }>(c.env.DB, "SELECT verified_at FROM admin_totp WHERE user_id = ?", u.id);
+  if (row?.verified_at) throw new AppError("CONFLICT", "An authenticator is already set up. Ask another admin to reset it.");
+  if (Date.now() - c.get("session")!.createdAt.getTime() > 10 * 60_000) throw new AppError("FORBIDDEN", "Sign in again (within 10 minutes) to set up your authenticator");
+  const secret = crypto.getRandomValues(new Uint8Array(20));
+  await run(c.env.DB, "INSERT INTO admin_totp (user_id, secret_enc, created_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET secret_enc = excluded.secret_enc, created_at = excluded.created_at WHERE admin_totp.verified_at IS NULL", u.id, await seal(c.env.AUTH_SECRET, secret), nowIso());
+  const b32 = base32Encode(secret);
+  await audit(c.env.DB, { actorType: "admin", actorId: u.id, action: "admin.mfa.enroll_started", outcome: "success", requestId: c.get("requestId") });
+  return c.json({ secret: b32, otpauthUri: `otpauth://totp/SiteForge:${encodeURIComponent(u.email)}?secret=${b32}&issuer=SiteForge&digits=6&period=30` });
+});
+
+admin.post("/mfa/verify", requireRole, async (c) => {
+  const u = c.get("user")!;
+  const { code } = await body(c, z.object({ code: z.string().regex(/^\d{6}$/) }).strict());
+  const row = await first<{ secret_enc: string; verified_at: string | null; last_counter: number }>(c.env.DB, "SELECT secret_enc, verified_at, last_counter FROM admin_totp WHERE user_id = ?", u.id);
+  if (!row) throw new AppError("INVALID_STATE", "Set up an authenticator first");
+  const counter = await verifyTotp(await unseal(c.env.AUTH_SECRET, row.secret_enc), code);
+  // Replay protection: each code (time step) can be used once.
+  if (counter === null || counter <= row.last_counter || (await run(c.env.DB, "UPDATE admin_totp SET last_counter = ?, verified_at = COALESCE(verified_at, ?) WHERE user_id = ? AND last_counter < ?", counter, nowIso(), u.id, counter)) !== 1) {
+    await audit(c.env.DB, { actorType: "admin", actorId: u.id, action: "admin.mfa.verify", outcome: "denied", requestId: c.get("requestId") });
+    throw new AppError("FORBIDDEN", "That code didn't work. Wait for the next code and try again.");
+  }
+  const until = addSeconds(nowIso(), 10 * 60);
+  await run(c.env.DB, "INSERT INTO admin_stepups (session_id, user_id, verified_until) VALUES (?,?,?) ON CONFLICT(session_id) DO UPDATE SET verified_until = excluded.verified_until", c.get("session")!.id, u.id, until);
+  await audit(c.env.DB, { actorType: "admin", actorId: u.id, action: "admin.mfa.verify", outcome: "success", requestId: c.get("requestId") });
+  return c.json({ ok: true, stepUpUntil: until });
+});
 
 admin.get("/status", requireAdmin(false), async (c) => {
   const o = ops(c.env);
