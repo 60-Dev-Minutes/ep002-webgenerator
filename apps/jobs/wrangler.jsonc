@@ -1,0 +1,46 @@
+// Jobs Worker: Workflows, scheduled reconciliation, privileged provider calls (Pages deploy, Registrar, AI).
+// No public routes. Reached only through the service binding from siteforge-api.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "siteforge-jobs",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-30",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  "workers_dev": false,
+  "d1_databases": [{ "binding": "DB", "database_name": "siteforge-local", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../../packages/db/migrations" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "siteforge-local-files" }],
+  "workflows": [{ "binding": "JOB_WORKFLOW", "name": "siteforge-job", "class_name": "JobWorkflow" }],
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "rules": [
+    { "type": "Data", "globs": ["**/*.woff2", "**/*.woff"], "fallthrough": true },
+    { "type": "CompiledWasm", "globs": ["**/*.wasm"], "fallthrough": true }
+  ],
+  "vars": {
+    "ENVIRONMENT": "local",
+    "AI_TEXT_MODEL": "claude-opus-5-5",
+    "PUBLIC_API_ORIGIN": "http://localhost:8788",
+    "APP_ORIGIN": "http://localhost:8787",
+    "PAGES_PROJECT_PREFIX": "sf-local",
+    "REGISTRAR_MODE": "fixture",
+    "DEPLOY_MODE": "fixture"
+  },
+  "env": {
+    "staging": {
+      "name": "siteforge-jobs-staging",
+      "d1_databases": [{ "binding": "DB", "database_name": "siteforge-staging", "database_id": "REPLACE_WITH_STAGING_D1_ID", "migrations_dir": "../../packages/db/migrations" }],
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "siteforge-staging-files" }],
+      "workflows": [{ "binding": "JOB_WORKFLOW", "name": "siteforge-job-staging", "class_name": "JobWorkflow" }],
+      "triggers": { "crons": ["*/5 * * * *"] },
+      "vars": {
+        "ENVIRONMENT": "staging",
+        "AI_TEXT_MODEL": "claude-opus-5-5",
+        "PUBLIC_API_ORIGIN": "https://forms.siteforge.kratt.nz",
+        "APP_ORIGIN": "https://siteforge.kratt.nz",
+        "PAGES_PROJECT_PREFIX": "sf-stg",
+        "REGISTRAR_MODE": "sandbox",
+        "DEPLOY_MODE": "cloudflare_pages"
+      }
+    }
+  }
+}

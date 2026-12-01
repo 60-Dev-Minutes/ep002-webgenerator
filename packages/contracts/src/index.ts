@@ -7,3 +7,4 @@ export * from "./concept.js";
 export * from "./patch.js";
 export * from "./plans.js";
 export * from "./states.js";
+export * from "./ops.js";

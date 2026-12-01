@@ -1,0 +1,46 @@
+// Control-plane Worker: dashboard (static assets) + /api/v1 + /api/auth + authenticated draft previews.
+// Public file: no secrets and no private operating limits here. Secrets: `wrangler secret put` (see docs/DEVELOPMENT.md).
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "siteforge-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-30",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  "assets": {
+    "directory": "../dashboard/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/preview/*"]
+  },
+  "d1_databases": [{ "binding": "DB", "database_name": "siteforge-local", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../../packages/db/migrations" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "siteforge-local-files" }],
+  "services": [{ "binding": "JOBS", "service": "siteforge-jobs", "entrypoint": "JobsService" }],
+  "vars": {
+    "ENVIRONMENT": "local",
+    "APP_ORIGIN": "http://localhost:8787",
+    "PUBLIC_API_ORIGIN": "http://localhost:8788",
+    "EMAIL_FROM": "no-reply@siteforge.kratt.nz",
+    "STRIPE_PRICE_STARTER": "",
+    "STRIPE_PRICE_BUSINESS": ""
+  },
+  "send_email": [{ "name": "EMAIL" }],
+  "env": {
+    "staging": {
+      "name": "siteforge-api-staging",
+      "routes": [{ "pattern": "siteforge.kratt.nz", "custom_domain": true }],
+      "d1_databases": [{ "binding": "DB", "database_name": "siteforge-staging", "database_id": "REPLACE_WITH_STAGING_D1_ID", "migrations_dir": "../../packages/db/migrations" }],
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "siteforge-staging-files" }],
+      "services": [{ "binding": "JOBS", "service": "siteforge-jobs-staging", "entrypoint": "JobsService" }],
+      "send_email": [{ "name": "EMAIL" }],
+      "vars": {
+        "ENVIRONMENT": "staging",
+        "APP_ORIGIN": "https://siteforge.kratt.nz",
+        "PUBLIC_API_ORIGIN": "https://forms.siteforge.kratt.nz",
+        "EMAIL_FROM": "no-reply@siteforge.kratt.nz",
+        "STRIPE_PRICE_STARTER": "",
+        "STRIPE_PRICE_BUSINESS": ""
+      }
+    }
+  }
+}

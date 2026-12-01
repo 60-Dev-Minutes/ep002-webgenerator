@@ -29,7 +29,7 @@ export const dayUtc = (d = new Date()) => d.toISOString().slice(0, 10);
 export const addSeconds = (iso: string, s: number) => new Date(new Date(iso).getTime() + s * 1000).toISOString();
 
 export async function sha256Hex(data: string | ArrayBuffer | Uint8Array): Promise<string> {
-  const buf = typeof data === "string" ? new TextEncoder().encode(data) : data;
+  const buf = typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(data);
   const digest = await crypto.subtle.digest("SHA-256", buf);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }

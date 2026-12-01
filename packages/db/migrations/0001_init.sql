@@ -554,3 +554,11 @@ CREATE TABLE audit_events (
   created_at TEXT NOT NULL
 );
 CREATE INDEX audit_tenant ON audit_events(tenant_id, created_at);
+
+-- Better Auth database-backed rate limiting (Worker isolates don't share memory).
+CREATE TABLE "rateLimit" (
+  "id" TEXT PRIMARY KEY NOT NULL,
+  "key" TEXT NOT NULL UNIQUE,
+  "count" INTEGER NOT NULL,
+  "lastRequest" INTEGER NOT NULL
+);

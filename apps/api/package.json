@@ -11,15 +11,21 @@
     "types": "wrangler types"
   },
   "dependencies": {
+    "@siteforge/brand": "workspace:*",
     "@siteforge/contracts": "workspace:*",
+    "@siteforge/db": "workspace:*",
+    "@siteforge/generation": "workspace:*",
     "@siteforge/i18n": "workspace:*",
+    "@siteforge/providers": "workspace:*",
     "@siteforge/renderer": "workspace:*",
     "better-auth": "1.7.29",
+    "fflate": "0.8.3",
     "hono": "4.13.23",
+    "stripe": "23.2.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/vitest-pool-workers": "0.23.0",
+    "@cloudflare/vitest-plugin": "1.10.2",
     "@cloudflare/workers-types": "5.20261129.1",
     "vitest": "4.1.12",
     "wrangler": "4.170.0"

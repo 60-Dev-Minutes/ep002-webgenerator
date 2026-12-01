@@ -1,0 +1,32 @@
+{
+  "name": "@siteforge/jobs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8789",
+    "build": "wrangler deploy --dry-run --outdir dist",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run --passWithNoTests",
+    "types": "wrangler types"
+  },
+  "dependencies": {
+    "@resvg/resvg-wasm": "2.6.2",
+    "@siteforge/brand": "workspace:*",
+    "@siteforge/contracts": "workspace:*",
+    "@siteforge/db": "workspace:*",
+    "@siteforge/generation": "workspace:*",
+    "@siteforge/i18n": "workspace:*",
+    "@siteforge/providers": "workspace:*",
+    "@siteforge/renderer": "workspace:*",
+    "fflate": "0.8.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.2",
+    "@cloudflare/workers-types": "5.20261129.1",
+    "@siteforge/testing": "workspace:*",
+    "vitest": "4.1.12",
+    "wrangler": "4.170.0"
+  }
+}
