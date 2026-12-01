@@ -6,7 +6,7 @@ import { parseOpsConfig, type RuntimeEnvironment } from "@siteforge/contracts";
 import { FontSet } from "@siteforge/brand";
 import {
   AnthropicTextProvider, CloudflarePagesDeployer, FixtureDeployer, CloudflareRegistrar, FixtureRegistrar,
-  CloudflarePagesDomains, FixtureDomains, DohResolver, type Registrar, type TextProvider,
+  CloudflarePagesDomains, FixtureDomains, DohResolver, type Registrar, type TextProvider, type RegistrantContact,
 } from "@siteforge/providers";
 import { FixtureTextProvider } from "@siteforge/generation";
 import { getJobById, run, all, nowIso, strandedJobs, flagEnabled, first } from "@siteforge/db";
@@ -135,7 +135,7 @@ export class JobsService extends WorkerEntrypoint<JobsEnv> {
   }
 
   /** Registers exactly once per order. Caller has already persisted the order intent and consent. */
-  async domainRegister(orderId: string): Promise<{ state: string; error?: string }> {
+  async domainRegister(orderId: string, registrant: RegistrantContact | null = null): Promise<{ state: string; error?: string }> {
     const order = await first<{ id: string; tenant_id: string; hostname: string; status: string; provider_mode: string; consent_json: string | null }>(this.env.DB, "SELECT id, tenant_id, hostname, status, provider_mode, consent_json FROM domain_orders WHERE id = ?", orderId);
     if (!order) throw new Error("Order not found");
     if (order.status !== "paid_or_authorized" || !order.consent_json) throw new Error("Order is not ready for registration");
@@ -151,7 +151,7 @@ export class JobsService extends WorkerEntrypoint<JobsEnv> {
       return { state: "failed", error: "Domain is no longer available" };
     }
     try {
-      const r = await reg.register(order.hostname, null);
+      const r = await reg.register(order.hostname, registrant);
       const status = r.state === "succeeded" ? "registered" : r.state === "failed" ? "failed" : r.state === "action_required" || r.state === "blocked" ? "manual_review" : "registering";
       await run(this.env.DB, "UPDATE domain_orders SET status = ?, provider_order_ref = ?, failure_message = ?, updated_at = ? WHERE id = ?", status, `${reg.mode}:${order.hostname}`, r.error ?? null, nowIso(), orderId);
       return { state: status, error: r.error };

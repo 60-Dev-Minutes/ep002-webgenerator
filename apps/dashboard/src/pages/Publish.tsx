@@ -20,6 +20,7 @@ export function Publish() {
   const [connect, setConnect] = useState("");
   const [msg, setMsg] = useState<{ tone: "info" | "error" | "success" | "warn"; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [reg, setReg] = useState({ name: "", organization: "", email: "", phone: "", street: "", city: "", state: "", postalCode: "", countryCode: "NZ" });
   const paid = ent.capabilities.includes("custom_domain");
 
   const load = async () => {
@@ -37,7 +38,7 @@ export function Publish() {
   const order = () => run("order", async () => {
     if (!quote?.quoteId) return;
     if (!confirm(`Confirm ${quote.mode === "live" ? "REAL" : "SANDBOX (simulated)"} registration of ${quote.display} for ${quote.registrationCost} ${quote.currency} (1 year). Registrations are non-refundable.`)) return;
-    const r = await api<{ status: string; message?: string }>(`/projects/${project.id}/domains/orders`, { idem: newIdempotencyKey("dom"), json: { quoteId: quote.quoteId, confirm: { domain: quote.ascii, price: quote.registrationCost, currency: quote.currency, termYears: 1, registrantIsCustomer: true, acceptRegistrarTerms: true, understandNonRefundable: true } } });
+    const r = await api<{ status: string; message?: string }>(`/projects/${project.id}/domains/orders`, { idem: newIdempotencyKey("dom"), json: { quoteId: quote.quoteId, confirm: { domain: quote.ascii, price: quote.registrationCost, currency: quote.currency, termYears: 1, registrantIsCustomer: true, acceptRegistrarTerms: true, understandNonRefundable: true }, registrant: { ...reg, organization: reg.organization || undefined } } });
     setMsg({ tone: "success", text: `${r.message ?? "Order submitted"} Status: ${r.status}.` });
     setQuote(null);
     await load();
@@ -81,6 +82,13 @@ export function Publish() {
               <>
                 <p className="mt-1">Available · {quote.registrationCost} {quote.currency} first year · renews at {quote.renewalCost} {quote.currency}/year <Badge tone={quote.mode === "live" ? "red" : "amber"}>{quote.mode === "live" ? "LIVE" : "SANDBOX"}</Badge></p>
                 <p className="mt-1 text-xs text-zinc-500">{quote.renewalNote} Quote valid 5 minutes. Taxes and fees are shown at confirmation where applicable.</p>
+                <fieldset className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <legend className="mb-1 text-sm font-medium">Registrant (the legal owner of the domain: you)</legend>
+                  {([["name", "Full name"], ["organization", "Organisation (optional)"], ["email", "Email"], ["phone", "Phone (+64.211234567)"], ["street", "Street address"], ["city", "City"], ["state", "Region (optional)"], ["postalCode", "Postcode"], ["countryCode", "Country code (e.g. NZ)"]] as const).map(([k, l]) => (
+                    <Field key={k} label={l}>{(id) => <Input id={id} value={reg[k]} onChange={(e) => setReg({ ...reg, [k]: k === "countryCode" ? e.target.value.toUpperCase().slice(0, 2) : e.target.value })} />}</Field>
+                  ))}
+                  <p className="text-xs text-zinc-500 sm:col-span-2">These details go straight to the registrar and aren't stored by SiteForge.</p>
+                </fieldset>
                 <Button className="mt-3" onClick={order} loading={busy === "order"} disabled={!paid && quote.mode === "live"}>{quote.mode === "live" ? "Buy domain" : "Run sandbox registration"}</Button>
               </>
             ) : <p className="mt-1 text-red-700">Not available{quote.reason ? `: ${quote.reason.replace(/_/g, " ")}` : ""}{quote.premiumNotSupported ? " (premium domains aren't supported)" : ""}. Try another name or connect a domain you already own.</p>}

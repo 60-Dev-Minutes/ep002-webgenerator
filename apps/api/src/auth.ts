@@ -40,7 +40,9 @@ export function createAuth(env: ApiEnv) {
             const existing = await env.DB.prepare(`SELECT id FROM "user" WHERE email = ?`).bind(email.toLowerCase()).first();
             if (!existing) return; // uniform response: no account enumeration, no email sent
           }
-          await mailer(env).send({ to: email, ...magicLinkEmail(url) });
+          const r = await mailer(env).send({ to: email, ...magicLinkEmail(url) });
+          // Never log the address or link; only the outcome.
+          console.log(JSON.stringify({ level: r.ok ? "info" : "error", msg: "magic_link_email", ok: r.ok, reason: r.ok ? undefined : r.reason }));
         },
       }),
       twoFactor({ issuer: "SiteForge" }),

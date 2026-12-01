@@ -5,6 +5,14 @@ import { first, run, all, newId, nowIso, addSeconds, randomToken, resolveEntitle
 import { normalizeHostname, isReservedHostname, verificationRecordName } from "@siteforge/providers";
 import type { AppContext } from "../env.js";
 import { body, idempotencyKey, ops, tctx, type C } from "../http.js";
+import type { ApiEnv } from "../env.js";
+
+/** Reserved platform hostnames are refused, except operator test hostnames outside production. */
+function reserved(env: ApiEnv, ascii: string): boolean {
+  const o = ops(env);
+  if (env.ENVIRONMENT !== "production" && o.allowedTestHostnames.includes(ascii)) return false;
+  return isReservedHostname(ascii, o.platformDomains);
+}
 import { mustProject } from "./projects.js";
 
 export const domains = new Hono<AppContext>();
@@ -31,7 +39,7 @@ domains.post("/:p/domains/check", async (c) => {
   const ctx = tctx(c);
   const { domain } = await body(c, z.object({ domain: z.string().max(253) }).strict());
   const host = normalizeHostname(domain);
-  if (!host || isReservedHostname(host.ascii, ops(c.env).platformDomains)) throw new AppError("VALIDATION_FAILED", "Enter a valid domain name such as example.com");
+  if (!host || reserved(c.env, host.ascii)) throw new AppError("VALIDATION_FAILED", "Enter a valid domain name such as example.com");
   const [q] = await c.env.JOBS.domainCheck([host.ascii]);
   if (!q) throw new AppError("PROVIDER_UNAVAILABLE", "Couldn't check availability right now");
   const mode = (await c.env.JOBS.providerModes()).registrar;
@@ -52,6 +60,11 @@ domains.post("/:p/domains/orders", async (c) => {
   const req = await body(c, z.object({
     quoteId: z.string().min(8).max(64),
     confirm: z.object({ domain: z.string(), price: z.string(), currency: z.string(), termYears: z.literal(1), registrantIsCustomer: z.literal(true), acceptRegistrarTerms: z.literal(true), understandNonRefundable: z.literal(true) }).strict(),
+    // Passed straight to the registrar; never stored by SiteForge (data minimisation).
+    registrant: z.object({
+      name: z.string().trim().min(2).max(120), organization: z.string().trim().max(120).optional(), email: z.email().max(254), phone: z.string().regex(/^\+\d{1,3}\.\d{4,14}$/, "Use the format +64.211234567"),
+      street: z.string().trim().min(2).max(200), city: z.string().trim().min(1).max(100), state: z.string().trim().max(100).default(""), postalCode: z.string().trim().min(2).max(20), countryCode: z.string().regex(/^[A-Z]{2}$/),
+    }).strict(),
   }).strict());
   const order = await first<{ id: string; tenant_id: string; project_id: string; hostname: string; quote_json: string; quote_expires_at: string; status: string; provider_mode: string; idempotency_key: string }>(c.env.DB, "SELECT * FROM domain_orders WHERE id = ? AND tenant_id = ?", req.quoteId, ctx.tenantId);
   if (!order || order.project_id !== p.id) throw new AppError("NOT_FOUND", "Quote not found");
@@ -71,7 +84,11 @@ domains.post("/:p/domains/orders", async (c) => {
   const moved = await run(c.env.DB, "UPDATE domain_orders SET status = 'paid_or_authorized', idempotency_key = ?, consent_json = ?, updated_at = ? WHERE id = ? AND status = 'quoted'", idem, JSON.stringify(consent), nowIso(), order.id);
   if (moved !== 1) throw new AppError("CONFLICT", "Order already submitted");
   await auditCtx(ctx, "domain.order.confirm", "success", { type: "domain_order", id: order.id }, { mode: order.provider_mode });
-  const result = await c.env.JOBS.domainRegister(order.id);
+  const r = req.registrant;
+  const result = await c.env.JOBS.domainRegister(order.id, {
+    email: r.email, phone: r.phone,
+    postal_info: { name: r.name, organization: r.organization, address: { street: r.street, city: r.city, state: r.state, postal_code: r.postalCode, country_code: r.countryCode } },
+  });
   return c.json({ orderId: order.id, status: result.state, sandbox: true, message: "SANDBOX registration: this is a simulated order. No real domain was registered and no DNS zone was created." }, 202);
 });
 
@@ -113,7 +130,7 @@ domains.post("/:p/domains/connect", async (c) => {
   if (!(await flagEnabled(c.env.DB, "custom_domains"))) throw new AppError("FEATURE_DISABLED", "Custom domains aren't enabled in this environment yet");
   const { domain } = await body(c, z.object({ domain: z.string().max(253) }).strict());
   const host = normalizeHostname(domain);
-  if (!host || isReservedHostname(host.ascii, ops(c.env).platformDomains)) throw new AppError("VALIDATION_FAILED", "Enter a valid domain you own, such as www.example.com");
+  if (!host || reserved(c.env, host.ascii)) throw new AppError("VALIDATION_FAILED", "Enter a valid domain you own, such as www.example.com");
   const id = newId("dom");
   try {
     await run(c.env.DB, `INSERT INTO domains (id, tenant_id, project_id, hostname, display_hostname, source, status, verification_token, created_at, updated_at) VALUES (?,?,?,?,?, 'external', 'pending_verification', ?, ?, ?)`, id, ctx.tenantId, p.id, host.ascii, host.display, randomToken(18), nowIso(), nowIso());

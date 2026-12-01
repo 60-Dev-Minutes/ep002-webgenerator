@@ -64,7 +64,7 @@ export const requireUser = (opts: { verified?: boolean } = { verified: true }): 
   c.set("session", { id: s.session.id, createdAt: new Date(s.session.createdAt), expiresAt: new Date(s.session.expiresAt) });
   const existing = await tenantForUser(c.env.DB, s.user.id);
   if (existing?.status === "suspended") throw new AppError("FORBIDDEN", "This account is suspended");
-  const tenantId = existing?.tenantId ?? (await ensurePersonalTenant(c.env.DB, s.user.id, s.user.name || s.user.email.split("@")[0]!, c.env.ENVIRONMENT));
+  const tenantId = existing?.tenantId ?? (await ensurePersonalTenant(c.env.DB, s.user.id, s.user.name || s.user.email.split("@")[0]!, c.env.ENVIRONMENT, ops(c.env).freeInitialCredits));
   c.set("tenantId", tenantId);
   await next();
 };

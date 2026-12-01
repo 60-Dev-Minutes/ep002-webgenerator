@@ -79,7 +79,8 @@ export interface TxtResolver {
 
 /** DNS-over-HTTPS TXT lookup against a fixed resolver (no user-controlled fetch targets). */
 export class DohResolver implements TxtResolver {
-  constructor(private readonly fetcher: typeof fetch = fetch) {}
+  // Wrap fetch: calling a stored global `fetch` as a method throws "Illegal invocation" in Workers.
+  constructor(private readonly fetcher: (input: string, init?: RequestInit) => Promise<Response> = (i, n) => fetch(i, n)) {}
   async txt(name: string): Promise<string[]> {
     const res = await this.fetcher(`${DOH}?name=${encodeURIComponent(name)}&type=TXT`, { headers: { accept: "application/dns-json" } });
     if (!res.ok) return [];

@@ -7,7 +7,7 @@ export interface MembershipRow {
 }
 
 /** Returns the user's tenant, creating a personal tenant + free entitlement on first use. Idempotent. */
-export async function ensurePersonalTenant(db: D1Database, userId: string, displayName: string, environment: string): Promise<string> {
+export async function ensurePersonalTenant(db: D1Database, userId: string, displayName: string, environment: string, initialCredits = 0): Promise<string> {
   const existing = await first<MembershipRow>(db, "SELECT tenant_id, user_id, role FROM memberships WHERE user_id = ? AND role = 'owner'", userId);
   if (existing) return existing.tenant_id;
   const tenantId = newId("ten");
@@ -19,6 +19,9 @@ export async function ensurePersonalTenant(db: D1Database, userId: string, displ
       db
         .prepare("INSERT INTO entitlements (id, tenant_id, plan, source, environment, test_mode, valid_from, status, created_at, updated_at) VALUES (?, ?, 'free', 'free', ?, 0, ?, 'active', ?, ?)")
         .bind(newId("ent"), tenantId, environment, now, now, now),
+      ...(initialCredits > 0
+        ? [db.prepare("INSERT INTO credit_ledger (id, tenant_id, operation_key, delta, reason, created_at) VALUES (?,?,?,?, 'initial free credits', ?)").bind(newId("crd"), tenantId, `free-grant:${tenantId}`, initialCredits, now)]
+        : []),
     ]);
   } catch (e) {
     // Lost a race with a concurrent request: the unique owner index rejected the second insert batch.

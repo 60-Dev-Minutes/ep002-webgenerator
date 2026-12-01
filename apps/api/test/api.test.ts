@@ -152,6 +152,7 @@ describe("entitlements (A08)", () => {
   it("free accounts can't export, download the kit, or connect domains", async () => {
     const e = (await (await api("/api/v1/entitlements", { cookie: A })).json()) as { plan: string; capabilities: string[] };
     expect(e.plan).toBe("free");
+    expect((e as unknown as { credits: { balance: number } }).credits.balance).toBe(1); // initial free credit
     expect((await api(`/api/v1/projects/${projectA}/export`, { cookie: A })).status).toBe(403);
     expect((await api(`/api/v1/projects/${projectA}/brand-kit/download`, { cookie: A })).status).toBe(403);
     expect((await api(`/api/v1/projects/${projectA}/domains/connect`, { method: "POST", cookie: A, json: { domain: "www.example-a.com" } })).status).toBe(403);
@@ -188,11 +189,11 @@ describe("domains (A10/A11)", () => {
   it("issues a server-side quote and requires explicit matching confirmation", async () => {
     const q = (await (await api(`/api/v1/projects/${projectA}/domains/check`, { method: "POST", cookie: A, json: { domain: "Kōwhai-Garden.com" } })).json()) as { quoteId: string; ascii: string; registrationCost: string; currency: string };
     expect(q.ascii).toBe("xn--kwhai-garden-ggc.com");
-    const bad = await api(`/api/v1/projects/${projectA}/domains/orders`, { method: "POST", cookie: A, idem: "order-key-0001", json: { quoteId: q.quoteId, confirm: { domain: q.ascii, price: "0.01", currency: q.currency, termYears: 1, registrantIsCustomer: true, acceptRegistrarTerms: true, understandNonRefundable: true } } });
+    const bad = await api(`/api/v1/projects/${projectA}/domains/orders`, { method: "POST", cookie: A, idem: "order-key-0001", json: { quoteId: q.quoteId, confirm: { domain: q.ascii, price: "0.01", currency: q.currency, termYears: 1, registrantIsCustomer: true, acceptRegistrarTerms: true, understandNonRefundable: true }, registrant: { name: "Test Registrant", email: "registrant@example.test", phone: "+64.211234567", street: "1 Example Street", city: "Wellington", postalCode: "6011", countryCode: "NZ" } } });
     expect(bad.status).toBe(409);
-    const ok = await api(`/api/v1/projects/${projectA}/domains/orders`, { method: "POST", cookie: A, idem: "order-key-0002", json: { quoteId: q.quoteId, confirm: { domain: q.ascii, price: q.registrationCost, currency: q.currency, termYears: 1, registrantIsCustomer: true, acceptRegistrarTerms: true, understandNonRefundable: true } } });
+    const ok = await api(`/api/v1/projects/${projectA}/domains/orders`, { method: "POST", cookie: A, idem: "order-key-0002", json: { quoteId: q.quoteId, confirm: { domain: q.ascii, price: q.registrationCost, currency: q.currency, termYears: 1, registrantIsCustomer: true, acceptRegistrarTerms: true, understandNonRefundable: true }, registrant: { name: "Test Registrant", email: "registrant@example.test", phone: "+64.211234567", street: "1 Example Street", city: "Wellington", postalCode: "6011", countryCode: "NZ" } } });
     expect(ok.status).toBe(202);
-    const replay = await api(`/api/v1/projects/${projectA}/domains/orders`, { method: "POST", cookie: A, idem: "order-key-0003", json: { quoteId: q.quoteId, confirm: { domain: q.ascii, price: q.registrationCost, currency: q.currency, termYears: 1, registrantIsCustomer: true, acceptRegistrarTerms: true, understandNonRefundable: true } } });
+    const replay = await api(`/api/v1/projects/${projectA}/domains/orders`, { method: "POST", cookie: A, idem: "order-key-0003", json: { quoteId: q.quoteId, confirm: { domain: q.ascii, price: q.registrationCost, currency: q.currency, termYears: 1, registrantIsCustomer: true, acceptRegistrarTerms: true, understandNonRefundable: true }, registrant: { name: "Test Registrant", email: "registrant@example.test", phone: "+64.211234567", street: "1 Example Street", city: "Wellington", postalCode: "6011", countryCode: "NZ" } } });
     expect(replay.status).toBe(409); // a quote can be used once
   });
 });

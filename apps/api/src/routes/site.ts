@@ -139,7 +139,8 @@ site.post("/:p/ai-edits", async (c) => {
   if (req.baseVersion !== p.head_revision_version) return staleResponse(c, p.head_revision_version);
   const ent = await resolveEntitlements(c.env.DB, ctx.tenantId, c.env.ENVIRONMENT);
   if (!ent.capabilities.includes("ai_edits")) throw new AppError("ENTITLEMENT_REQUIRED", "AI edits are not included in your plan");
-  if (ent.credits.balance < 1) throw new AppError("QUOTA_EXCEEDED", "You have no AI edit credits left");
+  // Credit sufficiency is enforced atomically by handleJobCreate (after the idempotency lookup), so a replay of the
+  // same Idempotency-Key returns the original job instead of a "no credits" error.
   const o = ops(c.env);
   const res = await createJob(c.env.DB, { perTenant: o.maxJobsPerTenant, global: o.maxJobsGlobal }, { tenantId: ctx.tenantId, projectId: p.id, kind: "ai_edit", idempotencyKey: idem, input: req, createdBy: ctx.userId });
   return handleJobCreate(c, res, p.id, 1, null, null);
@@ -156,7 +157,9 @@ site.post("/:p/ai-edits/:j/apply", async (c) => {
   if (already) throw new AppError("CONFLICT", "This proposal was already applied");
   const result = JSON.parse(job.result_json) as { baseVersion: number; proposal: { ops: unknown[] } };
   if (result.baseVersion !== p.head_revision_version) return staleResponse(c, p.head_revision_version);
-  const ops_ = z.array(PatchOpSchema).max(100).parse(result.proposal.ops);
+  const parsedOps = z.array(PatchOpSchema).max(100).safeParse(result.proposal?.ops);
+  if (!parsedOps.success) throw new AppError("VALIDATION_FAILED", "This proposal contains changes that aren't allowed and can't be applied");
+  const ops_ = parsedOps.data;
   if (ops_.length === 0) throw new AppError("VALIDATION_FAILED", "The proposal has no changes to apply");
   const base = (await getRevisionByVersion(c.env.DB, ctx.tenantId, p.id, result.baseVersion))!;
   const next = applyPatch(SiteSchema.parse(JSON.parse(base.site_json)), ops_);

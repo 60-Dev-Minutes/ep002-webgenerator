@@ -33,6 +33,8 @@ export const OpsConfigSchema = z
     emailAllowlist: z.array(z.string()).nullable().default([]),
     /** Platform-owned hostnames that customers may never attach. */
     platformDomains: z.array(z.string()).default(["kratt.nz"]),
+    /** Operator-controlled test hostnames exempt from the reserved list. Ignored in production. */
+    allowedTestHostnames: z.array(z.string()).default([]),
   })
   .strict();
 export type OpsConfig = z.infer<typeof OpsConfigSchema>;
