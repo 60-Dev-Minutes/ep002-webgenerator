@@ -50,6 +50,18 @@ describe("generation pipeline (fixture provider)", () => {
     expect(calls.every((c) => c.result.provider === "fixture")).toBe(true);
   });
 
+  it("translation keeps structural fields (blog block types, links, flags) intact", async () => {
+    const qb = { ...q, singlePage: false, pages: ["home", "blog"] as ("home" | "blog")[] };
+    const briefs = await generateConcepts(provider, qb, "r", onCall);
+    const content = await generateContent(provider, qb, briefs[0]!, "r", onCall);
+    const site = assembleSite({ q: qb, brief: briefs[0]!, content, assets: assets(), showRealData: false, publishedAt: "2026-12-02" });
+    expect(site.blog.posts.length).toBeGreaterThan(0);
+    const { translated } = await translateStrings(provider, extractStrings(site, "en-NZ"), "en-NZ", "et", "r", onCall);
+    const tr = applyTranslations(site, "en-NZ", "et", translated).site;
+    expect(tr.blog.posts[0]!.content.et!.body[0]!.type).toBe("p");
+    expect(JSON.stringify(tr)).not.toContain('"href":"[et]');
+  });
+
   it("drops untrusted external CTA links and invented price notes", () => {
     const content: ContentWire = {
       tagline: "t", footerText: "f", brandVoice: { summary: "s", traits: [], do: [], dont: [] }, blogPosts: [],

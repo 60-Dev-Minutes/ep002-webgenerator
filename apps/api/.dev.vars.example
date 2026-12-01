@@ -1,0 +1,8 @@
+# Copy to .dev.vars for local development. Never commit real values.
+AUTH_SECRET=replace-with-64-hex-chars
+PREVIEW_SIGNING_KEY=replace-with-64-hex-chars
+SUBSCRIBER_HMAC_KEY=replace-with-64-hex-chars
+# Optional (Stripe TEST mode only):
+# STRIPE_SECRET_KEY=sk_test_...
+# STRIPE_WEBHOOK_SECRET=whsec_...
+# OPS_CONFIG={"dailyAiCapNzdMinor":5000,"fxUsdPerNzd":0.58,"fxDate":"2026-12-01","maxJobsGlobal":4}

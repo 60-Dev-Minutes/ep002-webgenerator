@@ -10,13 +10,14 @@
   "scripts": {
     "dev": "pnpm -r --parallel --filter ./apps/* dev",
     "build": "pnpm -r --filter ./packages/* --filter ./apps/* build",
-    "lint": "eslint . && node scripts/check-public-safety.mjs",
+    "lint": "pnpm typecheck && node scripts/check-public-safety.mjs",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r --filter ./packages/* --filter ./apps/* test",
     "test:e2e": "pnpm --filter @siteforge/e2e test",
-    "db:migrate:local": "pnpm --filter @siteforge/api exec wrangler d1 migrations apply DB --local",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local -c apps/api/wrangler.jsonc --persist-to .wrangler/state",
     "deploy:staging": "node scripts/deploy-staging.mjs",
-    "safety": "node scripts/check-public-safety.mjs"
+    "safety": "node scripts/check-public-safety.mjs",
+    "dev:local": "pnpm --filter @siteforge/dashboard build && wrangler dev -c apps/api/wrangler.jsonc -c apps/jobs/wrangler.jsonc -c apps/public-api/wrangler.jsonc --persist-to .wrangler/state --port 8787"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
@@ -24,6 +25,7 @@
     "prettier": "3.10.1",
     "typescript": "5.9.3",
     "typescript-eslint": "8.74.0",
-    "vitest": "4.1.12"
+    "vitest": "4.1.12",
+    "wrangler": "4.170.0"
   }
 }

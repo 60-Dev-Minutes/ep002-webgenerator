@@ -11,6 +11,8 @@ import { mailer } from "./http.js";
  * HttpOnly, Secure (on https) and SameSite=Lax, so they never reach customer sites (different registrable domains).
  */
 export function createAuth(env: ApiEnv) {
+  // Fail closed: never fall back to a library default secret.
+  if (!env.AUTH_SECRET || env.AUTH_SECRET.length < 32) throw new Error("AUTH_SECRET is missing or too short");
   const secure = env.APP_ORIGIN.startsWith("https://");
   return betterAuth({
     appName: "SiteForge",

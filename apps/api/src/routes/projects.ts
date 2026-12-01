@@ -186,7 +186,7 @@ projects.get("/:p/concepts", async (c) => {
   const rows = await listConcepts(tctx(c), p.id);
   return c.json({
     currentSnapshotId: p.concept_snapshot_id,
-    items: rows.map((r) => ({ id: r.id, batchId: r.batch_id, ordinal: r.ordinal, snapshotId: r.snapshot_id, brief: ConceptBriefSchema.parse(JSON.parse(r.brief_json)), source: r.source, createdAt: r.created_at, current: r.snapshot_id === p.concept_snapshot_id })),
+    items: [...rows].sort((a, b) => (a.batch_id === b.batch_id ? a.ordinal - b.ordinal : b.created_at.localeCompare(a.created_at))).map((r) => ({ id: r.id, batchId: r.batch_id, ordinal: r.ordinal, snapshotId: r.snapshot_id, brief: ConceptBriefSchema.parse(JSON.parse(r.brief_json)), source: r.source, createdAt: r.created_at, current: r.snapshot_id === p.concept_snapshot_id })),
   });
 });
 

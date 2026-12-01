@@ -1,0 +1,6 @@
+# Copy to .dev.vars for local development. Without AI_TEXT_KEY the labelled FIXTURE provider is used.
+# AI_TEXT_KEY=sk-ant-...
+# CF_ACCOUNT_ID=...
+# CF_PAGES_TOKEN=...            (Pages: Edit, scoped to the account)
+# CF_REGISTRAR_TOKEN=...        (Registrar sandbox)
+# OPS_CONFIG={"dailyAiCapNzdMinor":5000,"fxUsdPerNzd":0.58,"fxDate":"2026-12-01","maxJobsGlobal":4}

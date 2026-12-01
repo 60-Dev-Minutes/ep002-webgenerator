@@ -31,3 +31,6 @@ evidence-raw/
 
 .DS_Store
 *.log
+public/fonts/
+tests/e2e/test-results/
+tests/e2e/evidence/

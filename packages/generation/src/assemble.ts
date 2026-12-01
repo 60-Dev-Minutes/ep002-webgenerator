@@ -172,7 +172,7 @@ export function assembleSite(a: AssembleInput): Site {
 
 // ---------- Translation helpers: flatten / apply ----------
 
-const TRANSLATABLE_SKIP = new Set(["href", "assetId", "isSample", "highlighted", "showForm", "fields", "limit", "icon"]);
+const TRANSLATABLE_SKIP = new Set(["type", "href", "assetId", "isSample", "highlighted", "showForm", "fields", "limit", "icon"]);
 
 /** Flatten all translatable strings of the default locale into key → text. Keys are stable paths. */
 export function extractStrings(site: Site, from: string): { key: string; text: string }[] {

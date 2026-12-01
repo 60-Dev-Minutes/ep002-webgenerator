@@ -1,0 +1,30 @@
+{
+  "name": "@siteforge/dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/copy-fonts.mjs && tsc --noEmit -p . && vite build",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.0",
+    "vitest": "4.1.12"
+  },
+  "dependencies": {
+    "@siteforge/contracts": "workspace:*",
+    "@siteforge/i18n": "workspace:*",
+    "@siteforge/renderer": "workspace:*",
+    "lucide-react": "1.85.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "^7.18.7"
+  }
+}
