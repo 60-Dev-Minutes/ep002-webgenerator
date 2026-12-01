@@ -7,9 +7,10 @@ logged separately. All costs are recorded as measured. Estimates are labelled as
 
 | # | Date (NZDT) | Duration (min, est.) | What | Notes |
 |---|---|---|---|---|
-| 1 | 2026-12-02 10:18 | 3 | Kick-off prompt plus four setup decisions: Cloudflare access (same account, scoped token), Workers Paid confirmed, Cloudflare Email Service, keys available (Anthropic, Stripe test) | Estimate; the operator should correct it |
+| 1 | 2026-12-02 10:18 | 11:58 (operator-measured, through intervention 1) | Kick-off prompt plus four setup decisions: Cloudflare access (same account, scoped token), Workers Paid confirmed, Cloudflare Email Service, keys available (Anthropic, Stripe test) | Measured by the operator |
+| 2 | 2026-12-02 ~11:40 | ~12 (operator estimate) | Reviewed the progress report; created the scoped Cloudflare token and the Anthropic and Stripe test keys in a local ignored file; approved subdomains, email allowlist, admin account, NZ$50/day AI cap, test subdomain and pushing to GitHub | Includes key and token creation |
 
-**Human total so far:** ~3 / 60 min
+**Human total so far:** ~24 / 60 min
 
 ## Agent sessions
 

@@ -28,7 +28,7 @@
   "env": {
     "staging": {
       "name": "siteforge-jobs-staging",
-      "d1_databases": [{ "binding": "DB", "database_name": "siteforge-staging", "database_id": "REPLACE_WITH_STAGING_D1_ID", "migrations_dir": "../../packages/db/migrations" }],
+      "d1_databases": [{ "binding": "DB", "database_name": "siteforge-staging", "database_id": "0eda5198-5aad-495c-a939-85776e32a1b7", "migrations_dir": "../../packages/db/migrations" }],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "siteforge-staging-files" }],
       "workflows": [{ "binding": "JOB_WORKFLOW", "name": "siteforge-job-staging", "class_name": "JobWorkflow" }],
       "triggers": { "crons": ["*/5 * * * *"] },

@@ -12,7 +12,7 @@
     "staging": {
       "name": "siteforge-public-staging",
       "routes": [{ "pattern": "forms.siteforge.kratt.nz", "custom_domain": true }],
-      "d1_databases": [{ "binding": "DB", "database_name": "siteforge-staging", "database_id": "REPLACE_WITH_STAGING_D1_ID", "migrations_dir": "../../packages/db/migrations" }],
+      "d1_databases": [{ "binding": "DB", "database_name": "siteforge-staging", "database_id": "0eda5198-5aad-495c-a939-85776e32a1b7", "migrations_dir": "../../packages/db/migrations" }],
       "vars": { "ENVIRONMENT": "staging" }
     }
   }

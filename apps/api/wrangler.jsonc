@@ -29,7 +29,7 @@
     "staging": {
       "name": "siteforge-api-staging",
       "routes": [{ "pattern": "siteforge.kratt.nz", "custom_domain": true }],
-      "d1_databases": [{ "binding": "DB", "database_name": "siteforge-staging", "database_id": "REPLACE_WITH_STAGING_D1_ID", "migrations_dir": "../../packages/db/migrations" }],
+      "d1_databases": [{ "binding": "DB", "database_name": "siteforge-staging", "database_id": "0eda5198-5aad-495c-a939-85776e32a1b7", "migrations_dir": "../../packages/db/migrations" }],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "siteforge-staging-files" }],
       "services": [{ "binding": "JOBS", "service": "siteforge-jobs-staging", "entrypoint": "JobsService" }],
       "send_email": [{ "name": "EMAIL" }],
@@ -38,8 +38,8 @@
         "APP_ORIGIN": "https://siteforge.kratt.nz",
         "PUBLIC_API_ORIGIN": "https://forms.siteforge.kratt.nz",
         "EMAIL_FROM": "no-reply@siteforge.kratt.nz",
-        "STRIPE_PRICE_STARTER": "",
-        "STRIPE_PRICE_BUSINESS": ""
+        "STRIPE_PRICE_STARTER": "price_1UhzmyGZg0Mz4Ghd0ghrV3VW",
+        "STRIPE_PRICE_BUSINESS": "price_1Uhzn0GZg0Mz4GhdwRhPO1pg"
       }
     }
   }
