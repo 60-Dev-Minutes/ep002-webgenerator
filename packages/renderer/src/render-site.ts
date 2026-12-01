@@ -264,7 +264,7 @@ function layout(a: LayoutArgs): string {
   const langs =
     a.alternates.length > 1
       ? html`<ul class="lang" aria-label="${t.language}">${a.alternates.map(
-          (alt) => html`<li><a href="${raw(safeHref(basePath + alt.path))}" hreflang="${alt.locale}" lang="${alt.locale}"${alt.locale === route.locale ? raw(' aria-current="true"') : raw("")}>${nativeLabel(alt.locale)}</a></li>`,
+          (alt) => html`<li><a href="${raw(safeHref(basePath + alt.path))}" hreflang="${alt.locale}" lang="${alt.locale}" title="${nativeLabel(alt.locale)}"${alt.locale === route.locale ? raw(' aria-current="true"') : raw("")}><span class="lang-long">${nativeLabel(alt.locale)}</span><span class="lang-short" aria-hidden="true">${alt.locale.split("-")[0]!.toUpperCase()}</span></a></li>`,
         )}</ul>`
       : raw("");
   const footerText = site.footer[route.locale]?.text ?? site.footer[site.defaultLocale]?.text ?? "";

@@ -14,7 +14,7 @@ export function effectivePalette(theme: Theme) {
   const onPrimary = onColor(primary);
   const link = ensureContrast(primary, c.background, 4.5);
   const surfaceText = ensureContrast(c.text, c.surface, 4.5);
-  const accentOnBg = ensureContrast(c.accent, c.background, 3);
+  const accentOnBg = ensureContrast(c.accent, c.background, 4.5); // eyebrow text is small: WCAG AA 4.5:1
   return { ...c, text, muted, onPrimary, link, surfaceText, accentOnBg, onSecondary: onColor(c.secondary), border: mix(c.background, c.text, 0.14) };
 }
 
@@ -76,10 +76,15 @@ nav.primary a{color:var(--c-text);text-decoration:none;font-weight:500}
 nav.primary a[aria-current=page]{color:var(--c-link);text-decoration:underline;text-underline-offset:.35em}
 .lang{display:flex;gap:.25rem;list-style:none;margin:0;padding:0;font-size:.9rem}
 .lang a{display:inline-block;padding:.2rem .5rem;border-radius:var(--radius);text-decoration:none;color:var(--c-muted);border:1px solid transparent}
+.lang-short{display:none}
 .lang a[aria-current=true]{color:var(--c-text);border-color:var(--c-border)}
 .menu-btn{display:none;background:none;border:1px solid var(--c-border);border-radius:var(--radius);padding:.45rem .7rem;color:var(--c-text);font:inherit}
 @media (max-width:820px){
  .menu-btn{display:inline-block}
+ .brand{font-size:1rem;min-inline-size:0}
+ .brand span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .lang-long{display:none}
+ .lang-short{display:inline}
  nav.primary{position:absolute;inset-inline:0;inset-block-start:100%;background:var(--c-bg);border-block-end:1px solid var(--c-border);display:none}
  nav.primary.open{display:block}
  nav.primary ul{flex-direction:column;padding:1rem 1.25rem;gap:.9rem}

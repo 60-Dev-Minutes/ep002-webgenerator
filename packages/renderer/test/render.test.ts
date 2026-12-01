@@ -149,6 +149,7 @@ describe("renderSite", () => {
       expect(contrastRatio(p.text, p.background)).toBeGreaterThanOrEqual(7);
       expect(contrastRatio(p.muted, p.background)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(p.onPrimary, p.primary)).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(p.accentOnBg, p.background)).toBeGreaterThanOrEqual(4.5);
     }
   });
 });
