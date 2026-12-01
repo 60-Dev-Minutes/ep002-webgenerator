@@ -18,6 +18,7 @@ logged separately. All costs are recorded as measured. Estimates are labelled as
 |---|---|---|---|---|---|
 | 1 | 2026-12-02 10:19–11:30 | Claude Opus 5.5 (Claude Code) | Spec review, repo, ADRs, contracts, renderer, D1 schema/repos, providers, generation, brand kit, jobs Worker, API Worker, public Worker, dashboard, tests, CI, docs | ~70 min wall clock | Local vertical slice works end to end with fixture providers |
 | 2 | 2026-12-02 11:40–11:56 | Claude Opus 5.5 (Claude Code) | Credential checks, staging D1 + migrations + seed (admin, flags), Stripe test prices + webhook, admin TOTP MFA, GitHub push, CI fixes (gitleaks licence, false positives) → CI green | ~16 min | Deploy blocked: token lacks R2/Pages/Registrar/DNS/Email permissions |
+| 3 | 2026-12-02 11:58–12:45 | Claude Opus 5.5 (Claude Code) | Staging deploy; real-provider spikes; real generation runs; CMS/AI edit/Stripe/export/domain verification on staging; 9 defects fixed; evidence and docs | ~47 min | Coverage 5 → 14 / 20 |
 
 ## Measurements (2026-12-02)
 
@@ -25,16 +26,17 @@ logged separately. All costs are recorded as measured. Estimates are labelled as
 |---|---|---|
 | Source LOC (TS/TSX/SQL/MJS/CSS, excl. dependencies and generated font map) | 11,194 | `git ls-files` + `wc -l` |
 | of which test code | 1,027 | test directories only |
-| Automated tests | 57 (+1 Playwright journey) | vitest + Playwright, all passing locally and in CI |
-| Runtime AI calls made | 0 real (fixture only) | `cost_ledger` |
+| Automated tests | 60 (+1 Playwright journey, + 4 opt-in real-provider spikes) | vitest + Playwright |
+| Runtime AI calls made (staging) | 5 calls, US$0.545 total; one full generation US$0.454 | staging `cost_ledger` (estimated from price table) |
+| Generation time (staging) | concepts 39 s; selected site + CVI + deploy 200 s | job timestamps |
 
 ## Costs
 
 | Category | Amount | Source |
 |---|---|---|
 | Development model usage | TBD | Claude Code usage report (operator) |
-| Runtime AI generation | US$0.00 | No real calls yet |
-| Infrastructure | Existing Workers Paid plan; no new resources created yet | Cloudflare billing |
+| Runtime AI generation | US$0.545 (estimated; reconcile with the Anthropic invoice) | staging `cost_ledger` |
+| Infrastructure | Existing Workers Paid plan; R2 enabled (free tier); Email Service; no domain purchases | Cloudflare billing |
 
 ## Decisions and deviations
 - Repository is `ep002-webgenerator` instead of the proposed name (ADR-0001).
@@ -51,3 +53,12 @@ logged separately. All costs are recorded as measured. Estimates are labelled as
 3. Better Auth would have started with a library default secret if `AUTH_SECRET` was missing. It now fails closed.
 4. Dashboard step links resolved relative to the current sub-route (Playwright).
 5. opentype.js produced NaN coordinates for some glyph offsets; glyphs are now translated manually (brand tests).
+6. Real API: the per-kind content schema was too large for structured outputs. Switched to a flat schema (staging).
+7. Workers "Illegal invocation" in the DNS-over-HTTPS resolver (staging).
+8. AI-edit idempotent replay returned "no credits" instead of the original job (staging).
+9. Malformed stored proposal returned 500 instead of 422 (integration test).
+10. New free accounts didn't receive their initial AI-edit credit (staging).
+11. Lighthouse: eyebrow text contrast 3.5:1; raised to ≥ 4.5:1.
+12. Mobile header wrapped with long language names; compact switcher added.
+13. The sandbox registrar needs a registrant contact. The registrant is now passed through and never stored (staging).
+14. Shell sourcing stripped quotes from the `OPS_CONFIG` JSON; explicit config errors and readiness checks added.

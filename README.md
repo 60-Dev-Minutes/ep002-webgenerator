@@ -6,9 +6,10 @@ SiteForge turns a short business questionnaire into **three graphical design con
 **corporate visual identity (CVI)**, one **functional multilingual website** deployed to Cloudflare Pages,
 a **CMS** (visual, structured and AI-assisted editing) and **domain/hosting** management.
 
-**Status (2026-12-02): local vertical slice working with labelled fixture providers. Staging deployment pending
-credentials. Coverage 5/20 acceptance criteria PASS, 5 BLOCKED on credentials (see the acceptance matrix).
-Runs in demo mode only.** Payments use Stripe *test mode*. Domain
+**Status (2026-12-02): staging deployed at https://siteforge.kratt.nz with real providers (Claude Opus 5.5,
+Cloudflare Pages, Registrar sandbox, Stripe test mode, Email Service). 14/20 acceptance criteria PASS (see the
+acceptance matrix and `docs/evidence/`). Demo mode only: public signup closed, no live payments, no real domain
+purchases.** Payments use Stripe *test mode*. Domain
 registration uses the Cloudflare Registrar *sandbox*. Nothing in this repository is a live commercial offer.
 
 - Product and engineering specification: [`docs/SPECIFICATION_PUBLIC_V1.0.md`](docs/SPECIFICATION_PUBLIC_V1.0.md)
