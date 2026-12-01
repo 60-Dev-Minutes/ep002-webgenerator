@@ -1,0 +1,33 @@
+# --- Never publish: internal specification, runbooks, environment inventory ---
+docs/internal/
+**/SPECIFICATION_INTERNAL*
+*.internal.md
+
+# Secrets / local env
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+*.pem
+*.key
+
+# Build & deps
+node_modules/
+dist/
+build/
+.wrangler/
+coverage/
+*.tsbuildinfo
+playwright-report/
+test-results/
+blob-report/
+.turbo/
+.vite/
+
+# Generated evidence that may contain URLs/IDs; curated copies go in docs/evidence
+evidence-raw/
+
+.DS_Store
+*.log
