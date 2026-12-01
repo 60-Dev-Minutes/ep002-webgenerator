@@ -1,7 +1,8 @@
-# Copy to .dev.vars for local development. Never commit real values.
-AUTH_SECRET=replace-with-64-hex-chars
-PREVIEW_SIGNING_KEY=replace-with-64-hex-chars
-SUBSCRIBER_HMAC_KEY=replace-with-64-hex-chars
+# Copy to .dev.vars for local development and fill each value with: openssl rand -hex 32
+# Never commit real values.
+AUTH_SECRET=
+PREVIEW_SIGNING_KEY=
+SUBSCRIBER_HMAC_KEY=
 # Optional (Stripe TEST mode only):
 # STRIPE_SECRET_KEY=sk_test_...
 # STRIPE_WEBHOOK_SECRET=whsec_...

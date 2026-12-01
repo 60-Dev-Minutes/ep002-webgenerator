@@ -1,0 +1,7 @@
+# Extends the default gitleaks rules. Only documented example files with placeholder values are allowlisted.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Example env files contain placeholders only"
+paths = ['''(^|/)\.dev\.vars\.example$''']
