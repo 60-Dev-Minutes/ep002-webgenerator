@@ -362,6 +362,15 @@ importers:
       '@playwright/test':
         specifier: 1.65.2
         version: 1.65.2
+      '@siteforge/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@siteforge/renderer':
+        specifier: workspace:*
+        version: link:../../packages/renderer
+      '@siteforge/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
 
 packages:
 

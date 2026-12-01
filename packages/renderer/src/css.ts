@@ -54,11 +54,11 @@ export const BASE_CSS = String.raw`
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
-body{margin:0;font-family:var(--f-body);font-size:1.0625rem;line-height:1.65;color:var(--c-text);background:var(--c-bg)}
+body{margin:0;font-family:var(--f-body);font-size:1.0625rem;line-height:1.65;color:var(--c-text);background:var(--c-bg);overflow-wrap:break-word}
 img{max-width:100%;height:auto;display:block}
 a{color:var(--c-link)}
 a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid var(--c-accent);outline-offset:3px}
-h1,h2,h3{font-family:var(--f-heading);line-height:1.15;margin:0 0 .6em;letter-spacing:-.01em}
+h1,h2,h3{font-family:var(--f-heading);line-height:1.15;margin:0 0 .6em;letter-spacing:-.01em;hyphens:auto;overflow-wrap:anywhere}
 h1{font-size:clamp(2.1rem,6vw,var(--fs-1))}h2{font-size:clamp(1.6rem,4vw,var(--fs-2))}h3{font-size:var(--fs-4)}
 p{margin:0 0 1em}
 .wrap{inline-size:min(1160px,100% - 2.5rem);margin-inline:auto}
@@ -129,7 +129,7 @@ blockquote{margin:0}
 .pricing .tier.hl{border:2px solid var(--c-primary)}
 .pricing .amount{font-family:var(--f-heading);font-size:var(--fs-2);font-weight:700;color:var(--c-text)}
 .pricing ul{padding-inline-start:1.1rem;margin:0;color:var(--c-muted)}
-.pricing .disclaimer{margin-block-start:1rem}
+.pricing .disclaimer{margin-block-start:1rem;white-space:normal}
 .pricing .tier .btn{margin-block-start:auto;align-self:flex-start}
 .faq details{border-block-end:1px solid var(--c-border);padding-block:1rem}
 .faq summary{cursor:pointer;font-weight:600;font-size:1.05rem}
