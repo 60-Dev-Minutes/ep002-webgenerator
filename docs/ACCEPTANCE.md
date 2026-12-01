@@ -4,8 +4,9 @@ Results use **PASS / FAIL / BLOCKED / NOT RUN**. Coverage = PASS ÷ all criteria
 denominator. A criterion is PASS only if **every** part has evidence. Evidence from labelled fakes (FIXTURE AI,
 FIXTURE deployer, simulated Stripe API) is listed, but on its own it never makes a real integration PASS.
 
-Last updated: **2026-12-02**. Environments so far: `local` (wrangler dev, fixture providers) and `workerd` test
-runs (`@cloudflare/vitest-plugin`). No staging deployment yet: waiting on Cloudflare/Anthropic/Stripe credentials.
+Last updated: **2026-12-02 11:55**. Environments so far: `local` (wrangler dev, fixture providers), `workerd` test runs
+and GitHub Actions CI. Staging: D1 created and migrated, Stripe test prices and webhook created, Anthropic key verified.
+Deployment is waiting on missing Cloudflare token permissions (R2, Pages, Registrar sandbox, DNS, Email Sending).
 
 | ID | Pri | Criterion (summary) | Result | Evidence | Env | Known limitation / what's missing |
 |---|---|---|---|---|---|---|
@@ -21,13 +22,13 @@ runs (`@cloudflare/vitest-plugin`). No staging deployment yet: waiting on Cloudf
 | A10 | P0 | Registrar sandbox order with consent; separate real DNS/TLS test | **BLOCKED** | Quote/confirm/one-time-use flow with fixture registrar (`api.test.ts`) | workerd | Needs Registrar sandbox token and an operator-controlled test subdomain |
 | A11 | P0 | External domain proof; unrelated DNS untouched; duplicate/cross-tenant attach rejected | **NOT RUN** | TXT proof + unique active-hostname index (code). Reserved/IP/wildcard rejection tested | workerd | Connect/verify flow not tested on a paid test account; real DNS BLOCKED |
 | A12 | P0 | Authorized export: static site/assets/licences, no secrets/tenant data | **NOT RUN** | Export route built from the stored artifact (code). Free plan export denied (tested) | — | Paid export not tested yet |
-| A13 | P0 | Tenant negative matrix, malicious file/XSS/CSRF, webhook signature, admin auth; no open high/critical | **NOT RUN** | 21-endpoint two-tenant matrix, hostile SVG/HTML/zip uploads, renderer XSS, CSRF origin, webhook signatures, admin 404 (all pass) | workerd | Independent security review + dependency/secret scans in CI not yet run |
+| A13 | P0 | Tenant negative matrix, malicious file/XSS/CSRF, webhook signature, admin auth; no open high/critical | **NOT RUN** | 21-endpoint two-tenant matrix, hostile SVG/HTML/zip uploads, renderer XSS, CSRF origin, webhook signatures, admin 404 + enforced TOTP step-up with replay protection (all pass). CI: gitleaks clean, `pnpm audit` high = 0 | workerd / CI | Independent security review not yet done |
 | A14 | P0 | Concurrent reservations can't exceed cap; no double charge; kill switch blocks jobs | **PASS** | `packages/db` concurrency tests (credits, budget, job caps), webhook dedupe, `apps/jobs` kill-switch test | workerd | — |
 | A15 | P0 | Timeout/partial failure resumes without repeated side effects; failed deploy keeps prior site | **NOT RUN** | Failed deploy keeps the previous revision pointer (`apps/jobs` test). Checkpointed steps (design) | workerd | Resume after injected provider timeout not yet tested with real Workflows |
 | A16 | P0 | Demo noindex/disclaimer, form simulation, expiry/cleanup; private draft not leaked | **NOT RUN** | noindex meta + header, banner, preview forms (`renderer`); draft served in an opaque-origin sandbox with a signed, expiring token | local | Expiry cleanup job not exercised |
 | A17 | P1 | Multi-page, services, pricing, gallery, testimonials, map, social, contact, blog, SEO rendered + browser-tested | **NOT RUN** | All kinds rendered (`renderer` test). Browser checks only on the generated draft | local | Per-component browser assertions to add |
 | A18 | P1 | Live enquiry to authorized recipient, consent, throttling; aggregate analytics | **NOT RUN** | Public intake Worker (schema, honeypot, D1 rate limit, demo simulation) | — | Live forms disabled by design until live publishing is approved |
 | A19 | P1 | Keyboard/axe, 360/768/1440, RTL fixture, Lighthouse ≥ 90 | **NOT RUN** | axe WCAG 2.2 AA: 0 violations on projects + questionnaire (e2e). RTL render test | local | Other widths, keyboard pass, Lighthouse on a real Pages URL still to run |
-| A20 | P0 | CI green, reproducible setup, deployment evidence, ledger | **NOT RUN** | CI workflow added (`.github/workflows/ci.yml`) | — | First CI run on GitHub pending |
+| A20 | P0 | CI green, reproducible setup, deployment evidence, ledger | **NOT RUN** | CI green on GitHub (run 46763556… on `main`): gitleaks full history, typecheck, all suites, bundles, migration dry run, `pnpm audit`, Playwright journey | GitHub Actions | Staging deployment evidence pending (token permissions) |
 
 **Coverage:** 5 / 20 PASS (P0 gate: 5 / 17). BLOCKED: 5, all waiting on credentials. NOT RUN: 10.
