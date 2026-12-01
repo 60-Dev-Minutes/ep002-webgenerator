@@ -21,6 +21,7 @@
   "devDependencies": {
     "@resvg/resvg-wasm": "2.6.2",
     "@siteforge/testing": "workspace:*",
+    "@types/node": "^22.20.7",
     "@types/opentype.js": "1.3.10"
   }
 }

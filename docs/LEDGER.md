@@ -5,28 +5,44 @@ logged separately. All costs are recorded as measured. Estimates are labelled as
 
 ## Human interventions
 
-| # | Date (UTC) | Duration (min, est.) | What | Notes |
+| # | Date (NZDT) | Duration (min, est.) | What | Notes |
 |---|---|---|---|---|
-| 1 | 2026-12-02 | 3 | Kick-off prompt plus four setup decisions (Cloudflare access, plan, email provider, available keys) | The operator should correct the duration if needed |
+| 1 | 2026-12-02 10:18 | 3 | Kick-off prompt plus four setup decisions: Cloudflare access (same account, scoped token), Workers Paid confirmed, Cloudflare Email Service, keys available (Anthropic, Stripe test) | Estimate; the operator should correct it |
 
-**Human total:** ~3 / 60 min
+**Human total so far:** ~3 / 60 min
 
 ## Agent sessions
 
-| # | Date (UTC) | Model | Work | Elapsed | Notes |
+| # | Date (NZDT) | Model | Work | Elapsed | Notes |
 |---|---|---|---|---|---|
-| 1 | 2026-12-02 | Claude Opus 5.5 (Claude Code) | Spec review, repo setup, ADRs, foundation | in progress | |
+| 1 | 2026-12-02 10:19–11:30 | Claude Opus 5.5 (Claude Code) | Spec review, repo, ADRs, contracts, renderer, D1 schema/repos, providers, generation, brand kit, jobs Worker, API Worker, public Worker, dashboard, tests, CI, docs | ~70 min wall clock | Local vertical slice works end to end with fixture providers |
+
+## Measurements (2026-12-02)
+
+| Metric | Value | Method |
+|---|---|---|
+| Source LOC (TS/TSX/SQL/MJS/CSS, excl. dependencies and generated font map) | 11,194 | `git ls-files` + `wc -l` |
+| of which test code | 1,027 | test directories only |
+| Automated tests | 55 (+1 Playwright journey) | vitest + Playwright, all passing locally |
+| Runtime AI calls made | 0 real (fixture only) | `cost_ledger` |
 
 ## Costs
 
 | Category | Amount | Source |
 |---|---|---|
-| Development model usage | TBD | Claude Code usage report |
-| Runtime AI generation | 0 | cost_ledger (no real calls yet) |
-| Infrastructure | Existing Workers Paid plan | Cloudflare billing |
+| Development model usage | TBD | Claude Code usage report (operator) |
+| Runtime AI generation | US$0.00 | No real calls yet |
+| Infrastructure | Existing Workers Paid plan; no new resources created yet | Cloudflare billing |
 
 ## Decisions and deviations
 - Repository is `ep002-webgenerator` instead of the proposed name (ADR-0001).
-- No OpenAI key is available. Image generation uses deterministic SVG compositions, and real AI image generation is
-  BLOCKED until a key is provided (ADR-0005, to be written).
+- No OpenAI key: imagery and logos are deterministic vector compositions; AI image generation is BLOCKED (ADR-0005).
 - Email provider: Cloudflare Email Service (operator decision).
+- Workflows + D1 intent + cron reconciliation instead of Queues (ADR-0004). Further small stack deviations in ADR-0007.
+
+## Defects found by testing (and fixed)
+1. Concept job batch id was random per request, which broke idempotent replays (API test).
+2. Machine translation translated structural fields (blog block `type`) and broke the site schema (local end-to-end run).
+3. Better Auth would have started with a library default secret if `AUTH_SECRET` was missing. It now fails closed.
+4. Dashboard step links resolved relative to the current sub-route (Playwright).
+5. opentype.js produced NaN coordinates for some glyph offsets; glyphs are now translated manually (brand tests).

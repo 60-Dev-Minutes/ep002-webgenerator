@@ -1,5 +1,10 @@
-declare namespace Cloudflare {
-  interface Env extends import("../src/env.js").ApiEnv {
-    TEST_MIGRATIONS: import("cloudflare:test").D1Migration[];
+import type { ApiEnv } from "../src/env.js";
+import type { D1Migration } from "cloudflare:test";
+declare global {
+  namespace Cloudflare {
+    interface Env extends ApiEnv {
+      TEST_MIGRATIONS: D1Migration[];
+    }
   }
 }
+export {};

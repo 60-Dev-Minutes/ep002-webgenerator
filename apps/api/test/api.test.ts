@@ -61,7 +61,7 @@ describe("questionnaire + uploads (A01)", () => {
   it("accepts a real PNG and rejects disguised/hostile files", async () => {
     const up = async (bytes: Uint8Array, name: string, attest = "true") => {
       const fd = new FormData();
-      fd.append("file", new File([bytes], name));
+      fd.append("file", new File([new Uint8Array(bytes)], name));
       fd.append("purpose", "photo");
       fd.append("rightsAttested", attest);
       return api(`/api/v1/projects/${projectA}/assets`, { method: "POST", cookie: A, body: fd });

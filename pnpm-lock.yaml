@@ -232,6 +232,9 @@ importers:
       '@siteforge/testing':
         specifier: workspace:*
         version: link:../testing
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.7
       '@types/opentype.js':
         specifier: 1.3.10
         version: 1.3.10

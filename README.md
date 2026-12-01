@@ -6,7 +6,9 @@ SiteForge turns a short business questionnaire into **three graphical design con
 **corporate visual identity (CVI)**, one **functional multilingual website** deployed to Cloudflare Pages,
 a **CMS** (visual, structured and AI-assisted editing) and **domain/hosting** management.
 
-**Status: under construction. Runs in demo mode only.** Payments use Stripe *test mode*. Domain
+**Status (2026-12-02): local vertical slice working with labelled fixture providers. Staging deployment pending
+credentials. Coverage 5/20 acceptance criteria PASS, 5 BLOCKED on credentials (see the acceptance matrix).
+Runs in demo mode only.** Payments use Stripe *test mode*. Domain
 registration uses the Cloudflare Registrar *sandbox*. Nothing in this repository is a live commercial offer.
 
 - Product and engineering specification: [`docs/SPECIFICATION_PUBLIC_V1.0.md`](docs/SPECIFICATION_PUBLIC_V1.0.md)
@@ -27,6 +29,7 @@ packages/renderer/   Deterministic static-site renderer and template families
 packages/brand/      CVI generation and export (SVG, PNG, PDF, ZIP)
 packages/providers/  AI, payment, mail, Pages deploy and registrar adapters (+ labelled fakes)
 packages/db/         D1 migrations, repositories, tenancy helpers
+packages/generation/ Prompts, AI wire schemas, site assembly, translation, labelled fixture provider
 packages/i18n/       Locale helpers and UI dictionaries
 packages/testing/    Fixtures and fakes for tests
 infra/               Wrangler configuration templates and provisioning scripts
