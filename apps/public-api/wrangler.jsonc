@@ -1,0 +1,19 @@
+// Public data plane for generated sites: enquiry forms + aggregate analytics. No sessions, no CMS access.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "siteforge-public",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-30",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  "d1_databases": [{ "binding": "DB", "database_name": "siteforge-local", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "../../packages/db/migrations" }],
+  "vars": { "ENVIRONMENT": "local" },
+  "env": {
+    "staging": {
+      "name": "siteforge-public-staging",
+      "routes": [{ "pattern": "forms.siteforge.kratt.nz", "custom_domain": true }],
+      "d1_databases": [{ "binding": "DB", "database_name": "siteforge-staging", "database_id": "REPLACE_WITH_STAGING_D1_ID", "migrations_dir": "../../packages/db/migrations" }],
+      "vars": { "ENVIRONMENT": "staging" }
+    }
+  }
+}

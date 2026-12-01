@@ -59,12 +59,12 @@ export class CloudflarePagesDomains implements DomainAssociator {
 export class FixtureDomains implements DomainAssociator {
   readonly name = "fixture" as const;
   readonly attached = new Map<string, string>();
-  async associate(project: string, hostname: string) {
+  async associate(project: string, hostname: string): Promise<PagesDomainStatus> {
     this.attached.set(hostname, project);
-    return { status: "pending" as const };
+    return { status: "pending", sslStatus: "initializing" };
   }
-  async status(_p: string, hostname: string) {
-    return { status: this.attached.has(hostname) ? ("active" as const) : ("unknown" as const), sslStatus: "active" };
+  async status(_p: string, hostname: string): Promise<PagesDomainStatus> {
+    return { status: this.attached.has(hostname) ? "active" : "unknown", sslStatus: "active" };
   }
   async detach(_p: string, hostname: string) {
     this.attached.delete(hostname);

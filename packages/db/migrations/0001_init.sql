@@ -54,7 +54,9 @@ CREATE TABLE "twoFactor" (
   "secret" TEXT NOT NULL,
   "backupCodes" TEXT NOT NULL,
   "userId" TEXT NOT NULL REFERENCES "user"("id") ON DELETE CASCADE,
-  "verified" INTEGER DEFAULT 1
+  "verified" INTEGER DEFAULT 1,
+  "failedVerificationCount" INTEGER DEFAULT 0,
+  "lockedUntil" DATE
 );
 CREATE INDEX "twoFactor_userId_idx" ON "twoFactor"("userId");
 
