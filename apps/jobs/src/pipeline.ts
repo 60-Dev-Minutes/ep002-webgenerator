@@ -270,7 +270,7 @@ async function runBuild(d: Deps, step: Step, job: JobRow, input: { conceptId: st
     await run(
       d.db,
       `INSERT INTO brand_kits (id, tenant_id, project_id, concept_id, status, manifest_json, zip_key, template_version, prompt_version, created_at) VALUES (?,?,?,?, 'ready', ?, ?, 1, ?, ?) ON CONFLICT(id) DO NOTHING`,
-      kitId, job.tenant_id, projectId, input.conceptId, JSON.stringify(manifest), key(job.tenant_id, projectId, `brand/${kitId}/`), "content-v1", nowIso(),
+      kitId, job.tenant_id, projectId, input.conceptId, JSON.stringify(manifest), key(job.tenant_id, projectId, `brand/${kitId}/`), "content-v2", nowIso(),
     );
     return kitId;
   });

@@ -100,3 +100,80 @@ export const EditWire = z.object({
   cannotDo: z.array(z.string()).describe("Requested changes that are not possible with the available operations"),
 });
 export type EditWire = z.infer<typeof EditWire>;
+
+/**
+ * Flat content schema actually sent to the model. A per-kind discriminated union compiles to a grammar that is
+ * too large for structured outputs (HTTP 400 "compiled grammar is too large"), so every section uses one generic
+ * shape and `flatToContent` maps it to the typed per-kind shapes deterministically.
+ * Unused fields are empty strings.
+ */
+const FlatSection = z.object({
+  kind: z.enum(SECTION_KINDS as [string, ...string[]]),
+  eyebrow: z.string(),
+  heading: z.string(),
+  subheading: z.string(),
+  body: z.string(),
+  note: z.string(),
+  ctaLabel: z.string(),
+  ctaHref: z.string(),
+  secondaryCtaLabel: z.string(),
+  secondaryCtaHref: z.string(),
+  items: z.array(z.object({ title: z.string(), text: z.string(), extra: z.string() })),
+  placeholderFields: z.array(z.string()),
+});
+export type FlatSection = z.infer<typeof FlatSection>;
+
+export const ContentFlatWire = z.object({
+  tagline: z.string(),
+  footerText: z.string(),
+  brandVoice: z.object({ summary: z.string(), traits: z.array(z.string()), do: z.array(z.string()), dont: z.array(z.string()) }),
+  pages: z.array(z.object({ id: z.enum(["home", "about", "services", "pricing", "gallery", "faq", "contact", "blog"]), navLabel: z.string(), slug: z.string(), seoTitle: z.string(), seoDescription: z.string(), sections: z.array(FlatSection) })),
+  blogPosts: z.array(z.object({ title: z.string(), slug: z.string(), excerpt: z.string(), seoDescription: z.string(), paragraphs: z.array(z.string()) })),
+});
+export type ContentFlatWire = z.infer<typeof ContentFlatWire>;
+
+const ICON_CYCLE = ["check", "star", "leaf", "shield", "heart", "bolt", "chat", "tool", "home", "sun"] as const;
+const cta = (label: string, href: string) => (label.trim() ? { label, href: href || "#contact" } : null);
+
+export function flatToSection(f: FlatSection): SectionWire {
+  const ph = f.placeholderFields;
+  switch (f.kind as SectionWire["kind"]) {
+    case "hero": return { kind: "hero", eyebrow: f.eyebrow, heading: f.heading, subheading: f.subheading, primaryCta: cta(f.ctaLabel, f.ctaHref) ?? { label: "Get in touch", href: "#contact" }, secondaryCta: cta(f.secondaryCtaLabel, f.secondaryCtaHref), placeholderFields: ph };
+    case "about": return { kind: "about", heading: f.heading, body: f.body || f.subheading, placeholderFields: ph };
+    case "services": return { kind: "services", heading: f.heading, intro: f.subheading, items: f.items.map((i, n) => ({ title: i.title, description: i.text, priceNote: null, icon: ICON_CYCLE[n % ICON_CYCLE.length]! })), placeholderFields: ph };
+    case "features": return { kind: "features", heading: f.heading, intro: f.subheading, items: f.items.map((i) => ({ title: i.title, description: i.text })), placeholderFields: ph };
+    case "gallery": return { kind: "gallery", heading: f.heading, intro: f.subheading, captions: f.items.map((i) => i.title), placeholderFields: ph };
+    case "testimonials": return { kind: "testimonials", heading: f.heading, placeholderFields: ph };
+    case "pricing": return { kind: "pricing", heading: f.heading, intro: f.subheading, tiers: f.items.map((i, n) => ({ name: i.title, price: i.extra || "Contact us for a quote", period: null, features: i.text.split(/\s*[;\n]\s*/).filter(Boolean), highlighted: n === 1 })), disclaimer: f.note, placeholderFields: ph };
+    case "faq": return { kind: "faq", heading: f.heading, items: f.items.map((i) => ({ question: i.title, answer: i.text })), placeholderFields: ph };
+    case "contact": return { kind: "contact", heading: f.heading, intro: f.subheading, submitLabel: f.ctaLabel, consentText: f.note, successMessage: f.body, placeholderFields: ph };
+    case "map": return { kind: "map", heading: f.heading, placeholderFields: ph };
+    case "social": return { kind: "social", heading: f.heading, placeholderFields: ph };
+    case "cta": return { kind: "cta", heading: f.heading, body: f.body || f.subheading, cta: cta(f.ctaLabel, f.ctaHref) ?? { label: "Contact us", href: "#contact" }, placeholderFields: ph };
+    case "blog-index": return { kind: "blog-index", heading: f.heading, intro: f.subheading, placeholderFields: ph };
+  }
+}
+
+export function flatToContent(f: ContentFlatWire): ContentWire {
+  return { ...f, pages: f.pages.map((p) => ({ ...p, sections: p.sections.map(flatToSection) })) };
+}
+
+const blank = { eyebrow: "", heading: "", subheading: "", body: "", note: "", ctaLabel: "", ctaHref: "", secondaryCtaLabel: "", secondaryCtaHref: "", items: [] as FlatSection["items"], placeholderFields: [] as string[] };
+
+/** Inverse mapping, used by the fixture provider so fixtures exercise the same flat path as real AI. */
+export function sectionToFlat(s: SectionWire): FlatSection {
+  const b = { ...blank, kind: s.kind, heading: "heading" in s ? s.heading : "", placeholderFields: s.placeholderFields };
+  switch (s.kind) {
+    case "hero": return { ...b, eyebrow: s.eyebrow, subheading: s.subheading, ctaLabel: s.primaryCta.label, ctaHref: s.primaryCta.href, secondaryCtaLabel: s.secondaryCta?.label ?? "", secondaryCtaHref: s.secondaryCta?.href ?? "" };
+    case "about": return { ...b, body: s.body };
+    case "services": return { ...b, subheading: s.intro, items: s.items.map((i) => ({ title: i.title, text: i.description, extra: "" })) };
+    case "features": return { ...b, subheading: s.intro, items: s.items.map((i) => ({ title: i.title, text: i.description, extra: "" })) };
+    case "gallery": return { ...b, subheading: s.intro, items: s.captions.map((c) => ({ title: c, text: "", extra: "" })) };
+    case "pricing": return { ...b, subheading: s.intro, note: s.disclaimer, items: s.tiers.map((t) => ({ title: t.name, text: t.features.join("; "), extra: t.price })) };
+    case "faq": return { ...b, items: s.items.map((i) => ({ title: i.question, text: i.answer, extra: "" })) };
+    case "contact": return { ...b, subheading: s.intro, ctaLabel: s.submitLabel, note: s.consentText, body: s.successMessage };
+    case "cta": return { ...b, body: s.body, ctaLabel: s.cta.label, ctaHref: s.cta.href };
+    case "blog-index": return { ...b, subheading: s.intro };
+    default: return b;
+  }
+}

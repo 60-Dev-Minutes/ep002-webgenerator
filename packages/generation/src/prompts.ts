@@ -31,7 +31,7 @@ Task: propose THREE distinct visual directions (concepts) for the business's web
 - rationale: 2–3 sentences in English explaining why the direction suits the business and audience.`,
   },
   content: {
-    version: "content-v1",
+    version: "content-v2",
     system: `${SHARED_RULES}
 
 Task: write the website content for the chosen visual direction, in the site's DEFAULT LANGUAGE only (given in the data).
@@ -43,6 +43,12 @@ Task: write the website content for the chosen visual direction, in the site's D
 - contact section: don't include contact details. The platform adds the real ones. consentText says the visitor agrees to be contacted about their enquiry.
 - seoTitle at most 60 characters; seoDescription at most 155 characters.
 - brandVoice: describe how this brand writes (summary, 3–5 traits, 3–5 do's, 3–5 don'ts), in English.
+- Section fields are generic: use heading/subheading/body for text, ctaLabel/ctaHref for the main button, items[] for lists.
+  Per kind: hero = eyebrow, heading, subheading, ctaLabel/ctaHref, optional secondaryCta*. about = heading, body.
+  services/features = heading, subheading (intro), items {title, text}. faq = items {title = question, text = answer}.
+  pricing = items {title = tier name, text = features separated by ";", extra = price only if given in the data},
+  note = disclaimer. gallery = items {title = caption}. contact = heading, subheading (intro), ctaLabel (submit button),
+  note (consent text), body (thank-you message). cta = heading, body, ctaLabel/ctaHref. Leave unused fields as "".
 - blogPosts: only when the data requests a blog. Then write 2 short, generally useful, non-promotional articles of 3–5 paragraphs each, with no invented facts or statistics.`,
   },
   translate: {

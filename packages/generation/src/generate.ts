@@ -3,7 +3,7 @@ import {
 } from "@siteforge/contracts";
 import { untrusted, ProviderError, type TextProvider, type StructuredResult } from "@siteforge/providers";
 import { effectivePalette, contrastRatio } from "@siteforge/renderer";
-import { ConceptWire, ContentWire, TranslationWire, type ContentWire as ContentWireT } from "./wire.js";
+import { ConceptWire, ContentFlatWire, TranslationWire, flatToContent, type ContentWire as ContentWireT } from "./wire.js";
 import { PROMPTS } from "./prompts.js";
 
 /** Remove personal contact data before sending the questionnaire to an AI provider. */
@@ -110,14 +110,14 @@ export async function generateContent(
       untrusted("concept", { name: brief.name, family: brief.family, sectionPlan: brief.sectionPlan, heroHeadline: brief.heroHeadline, heroSubheading: brief.heroSubheading, moodWords: brief.moodWords }),
       `Default language: ${q.defaultLocale}. Pages to produce: ${pages.join(", ")}. singlePage: ${q.singlePage ? "true" : "false"}. Blog requested: ${pages.includes("blog") ? "yes" : "no"}.`,
     ].join("\n\n"),
-    schema: ContentWire,
+    schema: ContentFlatWire,
     maxOutputTokens: 24000,
     promptVersion: PROMPTS.content.version,
     requestId,
     stage: "content",
   });
   await onCall({ stage: "content", result: res });
-  return res.output;
+  return flatToContent(res.output);
 }
 
 /** Translate a flat list of strings. Returns key → text; missing keys are reported, never silently filled. */

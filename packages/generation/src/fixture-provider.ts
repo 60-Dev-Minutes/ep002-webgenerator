@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { StructuredRequest, StructuredResult, TextProvider } from "@siteforge/providers";
-import type { ConceptWire, ContentWire, TranslationWire, EditWire } from "./wire.js";
+import { sectionToFlat, type ConceptWire, type ContentWire, type ContentFlatWire, type TranslationWire, type EditWire } from "./wire.js";
 
 /**
  * FIXTURE text provider: deterministic output for tests, local development and demos without an API key.
@@ -22,7 +22,7 @@ export class FixtureTextProvider implements TextProvider {
     const data = extractData(req.input);
     let out: unknown;
     if (req.stage === "concepts") out = conceptsFixture(data.questionnaire ?? {});
-    else if (req.stage === "content") out = contentFixture(data.questionnaire ?? {}, req.input);
+    else if (req.stage === "content") out = toFlat(contentFixture(data.questionnaire ?? {}, req.input));
     else if (req.stage.startsWith("translate_")) out = translateFixture(data.strings ?? [], req.stage.slice("translate_".length));
     else if (req.stage === "ai_edit") out = editFixture(req.input);
     else throw new Error(`Fixture provider has no stage ${req.stage}`);
@@ -104,4 +104,8 @@ function editFixture(input: string): EditWire {
   const m = req.match(/headline to "([^"]+)"/i) ?? req.match(/heading to "([^"]+)"/i);
   if (m) return { summary: `Change the home hero heading to "${m[1]}"`, ops: [{ op: "set_field", pageId: "home", sectionId: "hero", locale: input.match(/Locale: (\S+)/)?.[1] ?? "en", path: "heading", value: m[1]! }], cannotDo: [] };
   return { summary: "No supported change found (fixture)", ops: [], cannotDo: ["Fixture provider only understands: change the headline to \"…\""] };
+}
+
+function toFlat(c: ContentWire): ContentFlatWire {
+  return { ...c, pages: c.pages.map((p) => ({ ...p, sections: p.sections.map(sectionToFlat) })) };
 }
