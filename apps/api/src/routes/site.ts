@@ -290,22 +290,21 @@ site.get("/:p/export", async (c) => {
     throw new AppError("ENTITLEMENT_REQUIRED", "Website export is available on paid plans");
   }
   const grant = await first<{ id: string; terms_version: string; effective_at: string; test_mode: number }>(c.env.DB, "SELECT id, terms_version, effective_at, test_mode FROM rights_grants WHERE tenant_id = ? AND project_id = ? ORDER BY effective_at DESC LIMIT 1", ctx.tenantId, p.id);
-  const dep = await first<{ artifact_key: string; artifact_hash: string; revision_id: string }>(c.env.DB, "SELECT artifact_key, artifact_hash, revision_id FROM deployments WHERE tenant_id = ? AND project_id = ? AND status = 'ready' AND artifact_key IS NOT NULL ORDER BY created_at DESC LIMIT 1", ctx.tenantId, p.id);
-  if (!dep) throw new AppError("INVALID_STATE", "Publish the site at least once before exporting");
-  const obj = await c.env.FILES.get(dep.artifact_key);
-  if (!obj) throw new AppError("NOT_FOUND", "Export artifact missing");
-  const files = unzipSync(new Uint8Array(await obj.arrayBuffer()));
-  const out: Record<string, Uint8Array> = {};
-  for (const [path, bytes] of Object.entries(files)) {
-    if (path === "_headers") continue; // platform hosting config, not part of the customer site
-    // Exported HTML doesn't call the platform's form/analytics endpoints: those only work on SiteForge hosting.
-    out[`site/${path}`] = bytes;
-  }
+  // Export the approved (last successfully published) revision, rendered as a clean self-hosting build.
+  const revisionId = p.active_demo_revision_id;
+  if (!revisionId) throw new AppError("INVALID_STATE", "Publish the site at least once before exporting");
+  const built = await c.env.JOBS.buildExport(ctx.tenantId, p.id, revisionId);
+  const out: Record<string, Uint8Array> = unzipSync(built.zip);
   out["LICENCE-MANIFEST.json"] = strToU8(JSON.stringify({
-    project: p.name, exportedAt: new Date().toISOString(), artifactHash: dep.artifact_hash, revisionId: dep.revision_id,
+    project: p.name, exportedAt: new Date().toISOString(), artifactHash: built.artifactHash, revisionId,
     rightsGrant: grant ? { id: grant.id, termsVersion: grant.terms_version, effectiveAt: grant.effective_at, testMode: !!grant.test_mode } : null,
-    excluded: ["SiteForge platform code and renderer", "third-party font files remain under the SIL Open Font License (see site/assets/fonts)", "hosting configuration"],
-    notes: ["Contact forms and analytics only work on SiteForge hosting; replace them if you host elsewhere.", "Fonts: SIL Open Font License 1.1."],
+    excluded: ["SiteForge platform code and renderer", "hosting configuration (security headers: set equivalent CSP/HSTS on your host)"],
+    notes: [
+      "This is a production build for self-hosting: no demo banner, indexable, no SiteForge form or analytics endpoints.",
+      "Contact forms are replaced by your contact details; add your own form service if you need one.",
+      "Only reviewed languages (plus your default language) are included.",
+      "Fonts: SIL Open Font License 1.1 (see site/assets/fonts).",
+    ],
   }, null, 2));
   await auditCtx(ctx, "export", "success", { type: "project", id: p.id });
   return new Response(zipSync(out), { headers: { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${p.slug}-website.zip"` } });

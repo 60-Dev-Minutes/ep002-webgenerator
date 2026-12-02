@@ -7,7 +7,8 @@ import {
   ensurePersonalTenant, createProject, snapshotQuestionnaire, createJob, getJob, setFlag, newId, nowIso, first, all, listDeployments, getProject, type TenantCtx,
 } from "@siteforge/db";
 import { buildDeps } from "../src/index.js";
-import { runJob, type Step, type Deps } from "../src/pipeline.js";
+import { runJob, buildBundle, type Step, type Deps } from "../src/pipeline.js";
+import { SiteSchema } from "@siteforge/contracts";
 
 const step = (): Step => {
   const done = new Map<string, unknown>();
@@ -84,6 +85,15 @@ describe("job pipeline (fixture AI + fixture deployer, real D1/R2 in workerd)", 
     expect(await env.FILES.head(`t/${ctx.tenantId}/p/${project.id}/brand/${kit!.id}/logos/logo-horizontal-primary.png`)).not.toBeNull();
     // Artifact stored for exact rollback
     expect(await env.FILES.head(deps_[0]!.artifact_key!)).not.toBeNull();
+    // Clean self-hosting export of the published revision
+    const rev = (await first<{ site_json: string }>(env.DB, "SELECT site_json FROM site_revisions WHERE id = ?", p.active_demo_revision_id))!;
+    const exp = await buildBundle(deps({ deployer }), ctx.tenantId, project.id, p.public_site_id, SiteSchema.parse(JSON.parse(rev.site_json)), undefined, { exportBuild: true });
+    const expHome = new TextDecoder().decode(exp.files.find((f) => f.path === "index.html")!.bytes);
+    expect(expHome).not.toContain("demo-banner");
+    expect(expHome).not.toContain("noindex");
+    expect(expHome).not.toContain("data-sf-api");
+    expect(exp.files.some((f) => f.path.startsWith("assets/fonts/"))).toBe(true);
+    expect(exp.files.some((f) => f.path.startsWith("et/"))).toBe(false); // machine translation not reviewed yet
   });
 
   it("kill switch stops new AI work; failed deployment keeps prior site and refunds nothing it didn't charge", async () => {

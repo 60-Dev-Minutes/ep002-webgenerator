@@ -145,7 +145,8 @@ function contact(s: SectionOf<"contact">, ctx: RenderContext, alt: boolean): Htm
     const required = name !== "phone";
     return html`<label for="${id}">${label}${required ? html` <span class="visually-hidden">(${ctx.t.required})</span>` : ""}<input id="${id}" name="${name}" type="${type}" autocomplete="${auto}" maxlength="254" ${raw(required ? "required" : "")}></label>`;
   };
-  const form = c.showForm
+  // Live sites without a platform intake (exported for self-hosting) get no form: contact details only.
+  const form = c.showForm && !(ctx.mode === "live" && !ctx.publicApi)
     ? html`<form class="enquiry" method="post" action="${raw(safeHref(action))}" data-sf-form="${live ? "live" : "preview"}" data-locale="${ctx.locale}" novalidate>
         ${live ? "" : html`<p class="notice">${ctx.t.formPreview}</p>`}
         ${c.fields.map(field)}

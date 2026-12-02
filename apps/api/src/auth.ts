@@ -1,5 +1,5 @@
 import { betterAuth } from "better-auth";
-import { magicLink, twoFactor } from "better-auth/plugins";
+import { magicLink, twoFactor, captcha } from "better-auth/plugins";
 import { magicLinkEmail } from "@siteforge/providers";
 import { flagEnabled } from "@siteforge/db";
 import type { ApiEnv } from "./env.js";
@@ -46,6 +46,10 @@ export function createAuth(env: ApiEnv) {
         },
       }),
       twoFactor({ issuer: "SiteForge" }),
+      // Bot protection on the only unauthenticated, email-sending endpoint. Enabled when a secret is configured.
+      ...(env.TURNSTILE_SECRET_KEY
+        ? [captcha({ provider: "cloudflare-turnstile", secretKey: env.TURNSTILE_SECRET_KEY, endpoints: ["/sign-in/magic-link"], expectedAction: "sign-in", allowedHostnames: [new URL(env.APP_ORIGIN).hostname] })]
+        : []),
     ],
   });
 }

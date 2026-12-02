@@ -22,7 +22,8 @@
     "PUBLIC_API_ORIGIN": "http://localhost:8788",
     "EMAIL_FROM": "no-reply@siteforge.kratt.nz",
     "STRIPE_PRICE_STARTER": "",
-    "STRIPE_PRICE_BUSINESS": ""
+    "STRIPE_PRICE_BUSINESS": "",
+    "TURNSTILE_SITE_KEY": ""
   },
   "send_email": [{ "name": "EMAIL" }],
   "env": {
@@ -39,7 +40,8 @@
         "PUBLIC_API_ORIGIN": "https://forms.siteforge.kratt.nz",
         "EMAIL_FROM": "no-reply@siteforge.kratt.nz",
         "STRIPE_PRICE_STARTER": "price_1UhzmyGZg0Mz4Ghd0ghrV3VW",
-        "STRIPE_PRICE_BUSINESS": "price_1Uhzn0GZg0Mz4GhdwRhPO1pg"
+        "STRIPE_PRICE_BUSINESS": "price_1Uhzn0GZg0Mz4GhdwRhPO1pg",
+        "TURNSTILE_SITE_KEY": "0x4AAAAAAGb2G1A2BETrylBv"
       }
     }
   }

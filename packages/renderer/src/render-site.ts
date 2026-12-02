@@ -26,6 +26,11 @@ export interface RenderOptions {
   frameAncestor?: string;
   /** Favicon SVG from the brand kit. A monogram is generated when absent. */
   faviconSvg?: string;
+  /**
+   * Export build for self-hosting: live-mode HTML (no demo banner, indexable) without platform form/analytics
+   * endpoints. Includes reviewed locales plus the default locale; contact forms are replaced by contact details.
+   */
+  exportBuild?: boolean;
 }
 
 /** FNV-1a 32-bit: deterministic, synchronous fingerprint for cache-busting file names (not security). */
@@ -97,7 +102,10 @@ export function renderSite(input: Site, opts: RenderOptions): RenderResult {
   const site = SiteSchema.parse(input); // validate at the render boundary
   const basePath = (opts.basePath ?? "").replace(/\/$/, "");
   const assetBase = `${basePath}/assets/`;
-  const locales = renderLocales(site, opts.mode);
+  const locales = opts.exportBuild
+    ? site.locales.filter((l) => l.code === site.defaultLocale || (l.enabled && l.status === "reviewed")).map((l) => l.code)
+    : renderLocales(site, opts.mode);
+  if (opts.exportBuild && (opts.mode !== "live" || opts.publicApiOrigin)) throw new Error("exportBuild requires mode 'live' and no publicApiOrigin");
   const warnings: string[] = [];
   if (locales.length === 0) throw new Error("No publishable locales");
 
@@ -170,7 +178,7 @@ export function renderSite(input: Site, opts: RenderOptions): RenderResult {
       title = seo?.title ?? site.business.name;
       description = seo?.description ?? "";
     }
-    if (ctx.usedFallback && opts.mode === "live") throw new Error(`Missing ${route.locale} content on ${route.path}`);
+    if (ctx.usedFallback && opts.mode === "live" && !opts.exportBuild) throw new Error(`Missing ${route.locale} content on ${route.path}`);
     if (ctx.usedFallback) warnings.push(`Fallback content used for ${route.path}`);
     const alternates = route.post
       ? locales.map((l) => ({ locale: l, path: postPath(site, route.post!, l, locales) })).filter((a): a is { locale: string; path: string } => !!a.path)

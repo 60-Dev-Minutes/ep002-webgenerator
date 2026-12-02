@@ -26,6 +26,9 @@ app.get("/api/ready", async (c) => {
   return c.json({ ok, checks: { database: db?.ok === 1, config, authSecret } }, ok ? 200 : 503);
 });
 
+// Public, non-secret client configuration.
+app.get("/api/public-config", (c) => c.json({ turnstileSiteKey: c.env.TURNSTILE_SITE_KEY || null, environment: c.env.ENVIRONMENT }));
+
 // Better Auth (magic link, sessions, 2FA)
 app.on(["GET", "POST"], "/api/auth/*", (c) => createAuth(c.env).handler(c.req.raw));
 

@@ -25,6 +25,9 @@ application, Stripe webhooks, ledger atomicity, CSRF, and no SSRF.
 Additional regression found while fixing: an exact Idempotency-Key replay was evaluated against the free allowance
 before the idempotency lookup. Replays are now resolved first (API suite).
 
-**Open items that are not vulnerabilities:** Turnstile on signup and forms is not implemented (public signup is
-closed by flag). Separate least-privilege Cloudflare tokens for deploy/Pages/Registrar are still to do before
-production. The zone-injected Cloudflare Web Analytics beacon is blocked by the dashboard CSP (intended).
+**Follow-ups done the same day:** Turnstile is enforced on magic-link sign-in (Better Auth captcha plugin, action
+and hostname pinned; staging: no token → 400, bogus token → 403). The paid export is a clean self-hosting build.
+
+**Open (operator action):** separate least-privilege Cloudflare tokens for deploy, Pages and Registrar before
+production. Turnstile on live contact forms will come with live publishing. The zone-injected Cloudflare Web
+Analytics beacon is blocked by the dashboard CSP (intended).

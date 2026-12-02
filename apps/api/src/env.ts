@@ -17,6 +17,8 @@ export interface ApiEnv {
   EMAIL_FROM: string;
   STRIPE_PRICE_STARTER: string;
   STRIPE_PRICE_BUSINESS: string;
+  /** Public Turnstile site key (empty locally → captcha disabled). */
+  TURNSTILE_SITE_KEY?: string;
   // Secrets
   AUTH_SECRET: string;
   PREVIEW_SIGNING_KEY?: string;
@@ -24,6 +26,7 @@ export interface ApiEnv {
   STRIPE_WEBHOOK_SECRET?: string;
   SUBSCRIBER_HMAC_KEY?: string;
   OPS_CONFIG?: string;
+  TURNSTILE_SECRET_KEY?: string;
 }
 
 export interface Vars {

@@ -9,8 +9,10 @@ import {
   CloudflarePagesDomains, FixtureDomains, DohResolver, type Registrar, type TextProvider, type RegistrantContact,
 } from "@siteforge/providers";
 import { FixtureTextProvider } from "@siteforge/generation";
-import { getJobById, run, all, nowIso, strandedJobs, flagEnabled, first } from "@siteforge/db";
-import { runJob, FatalJobError, type Deps, type Step } from "./pipeline.js";
+import { getJobById, run, all, nowIso, strandedJobs, flagEnabled, first, getRevision } from "@siteforge/db";
+import { runJob, buildBundle, FatalJobError, type Deps, type Step } from "./pipeline.js";
+import { zipSync } from "fflate";
+import { SiteSchema } from "@siteforge/contracts";
 import { SITE_FONTS, BRAND_FONTS } from "./font-assets.js";
 
 export interface JobsEnv {
@@ -184,6 +186,23 @@ export class JobsService extends WorkerEntrypoint<JobsEnv> {
     return this.env.CF_ACCOUNT_ID && this.env.CF_PAGES_TOKEN && this.env.DEPLOY_MODE === "cloudflare_pages"
       ? new CloudflarePagesDomains({ accountId: this.env.CF_ACCOUNT_ID, apiToken: this.env.CF_PAGES_TOKEN })
       : new FixtureDomains();
+  }
+
+  /**
+   * Self-hosting export of an approved revision: production HTML without demo banner, noindex or platform
+   * endpoints. The caller (API) has already checked the tenant's export entitlement; ownership is re-checked here.
+   */
+  async buildExport(tenantId: string, projectId: string, revisionId: string): Promise<{ zip: Uint8Array; artifactHash: string; files: number }> {
+    const project = await first<{ public_site_id: string }>(this.env.DB, "SELECT public_site_id FROM projects WHERE tenant_id = ? AND id = ?", tenantId, projectId);
+    const rev = await getRevision(this.env.DB, tenantId, revisionId);
+    if (!project || !rev || rev.project_id !== projectId) throw new Error("Not found");
+    const d = buildDeps(this.env);
+    const kit = await first<{ id: string }>(this.env.DB, "SELECT id FROM brand_kits WHERE tenant_id = ? AND project_id = ? AND status = 'ready' ORDER BY created_at DESC LIMIT 1", tenantId, projectId);
+    const favicon = kit ? ((await (await this.env.FILES.get(`t/${tenantId}/p/${projectId}/brand/${kit.id}/favicon/favicon.svg`))?.text()) ?? undefined) : undefined;
+    const b = await buildBundle(d, tenantId, projectId, project.public_site_id, SiteSchema.parse(JSON.parse(rev.site_json)), favicon, { exportBuild: true });
+    const entries: Record<string, [Uint8Array, { mtime: Date }]> = {};
+    for (const f of b.files) if (f.path !== "_headers") entries[`site/${f.path}`] = [f.bytes, { mtime: new Date("2026-01-01T00:00:00Z") }];
+    return { zip: zipSync(entries), artifactHash: b.artifactHash, files: Object.keys(entries).length };
   }
 
   async deletePagesProject(name: string): Promise<boolean> {

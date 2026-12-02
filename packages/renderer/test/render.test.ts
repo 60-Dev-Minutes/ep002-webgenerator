@@ -120,6 +120,20 @@ describe("renderSite", () => {
     }
   });
 
+  it("export build: production HTML, no banner/noindex/platform endpoints, no form, draft locales excluded", () => {
+    const site = fixtureSite();
+    site.locales[1]!.status = "draft";
+    const r = renderSite(site, { mode: "live", siteId: "s_x", publicApiOrigin: null, exportBuild: true });
+    const home = text(r, "index.html");
+    expect(home).not.toContain("demo-banner");
+    expect(home).not.toContain("noindex");
+    expect(home).not.toContain("<form");
+    expect(home).not.toContain("data-sf-api");
+    expect(home).toContain("hello@example.com");
+    expect(r.routes.every((x) => x.locale === "en-NZ")).toBe(true);
+    expect(text(r, "robots.txt")).toContain("Allow: /");
+  });
+
   it("renders RTL fixture with dir=rtl", () => {
     const r = renderSite(rtlFixtureSite(), opts);
     expect(text(r, "index.html")).toContain('<html lang="ar" dir="rtl"');

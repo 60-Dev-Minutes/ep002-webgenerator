@@ -63,6 +63,7 @@ wrangler secret put SUBSCRIBER_HMAC_KEY -c apps/api/wrangler.jsonc -e staging
 wrangler secret put STRIPE_SECRET_KEY -c apps/api/wrangler.jsonc -e staging      # sk_test_ only (refused otherwise)
 wrangler secret put STRIPE_WEBHOOK_SECRET -c apps/api/wrangler.jsonc -e staging
 wrangler secret put OPS_CONFIG -c apps/api/wrangler.jsonc -e staging              # private limits JSON
+wrangler secret put TURNSTILE_SECRET_KEY -c apps/api/wrangler.jsonc -e staging    # sign-in bot protection (site key is the TURNSTILE_SITE_KEY var)
 wrangler secret put AI_TEXT_KEY -c apps/jobs/wrangler.jsonc -e staging
 wrangler secret put CF_ACCOUNT_ID -c apps/jobs/wrangler.jsonc -e staging
 wrangler secret put CF_PAGES_TOKEN -c apps/jobs/wrangler.jsonc -e staging
@@ -75,6 +76,9 @@ wrangler deploy -c apps/jobs/wrangler.jsonc -e staging
 wrangler deploy -c apps/public-api/wrangler.jsonc -e staging
 wrangler deploy -c apps/api/wrangler.jsonc -e staging
 ```
+
+Never `source` a file containing `OPS_CONFIG` in a shell: the shell strips the JSON quotes. Upload secrets with
+`wrangler secret bulk <file.json>` written by a script.
 
 Every feature flag starts **off**. An admin turns them on in the Admin page (2FA required) or with SQL during
 bootstrap. Live payments, real domain registration and live publishing stay off until the operator approves them

@@ -295,8 +295,10 @@ async function runBuild(d: Deps, step: Step, job: JobRow, input: { conceptId: st
 // ---------------------------------------------------------------------------------------------
 // Deployment: render → bundle → (artifact) → Pages → verify → promote. Failure leaves the previous site intact.
 
-export async function buildBundle(d: Deps, tenantId: string, projectId: string, siteId: string, site: Site, faviconSvg?: string): Promise<{ files: StaticFile[]; artifactHash: string }> {
-  const rendered = renderSite(site, { mode: "demo", siteId, publicApiOrigin: d.publicApiOrigin, frameAncestor: d.appOrigin, faviconSvg });
+export async function buildBundle(d: Deps, tenantId: string, projectId: string, siteId: string, site: Site, faviconSvg?: string, opts: { exportBuild?: boolean } = {}): Promise<{ files: StaticFile[]; artifactHash: string }> {
+  const rendered = opts.exportBuild
+    ? renderSite(site, { mode: "live", siteId, publicApiOrigin: null, exportBuild: true, faviconSvg })
+    : renderSite(site, { mode: "demo", siteId, publicApiOrigin: d.publicApiOrigin, frameAncestor: d.appOrigin, faviconSvg });
   const files: StaticFile[] = [];
   const prefix = `t/${tenantId}/p/${projectId}/`;
   for (const f of rendered.files as RenderedFile[]) {
