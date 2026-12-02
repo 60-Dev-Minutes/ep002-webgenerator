@@ -45,7 +45,7 @@ export const SectionWire = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("hero"), eyebrow: z.string(), heading: z.string(), subheading: z.string(), primaryCta: Cta, secondaryCta: Cta.nullable(), placeholderFields: z.array(z.string()) }),
   z.object({ kind: z.literal("about"), heading: z.string(), body: z.string(), placeholderFields: z.array(z.string()) }),
   z.object({ kind: z.literal("services"), heading: z.string(), intro: z.string(), items: z.array(z.object({ title: z.string(), description: z.string(), priceNote: z.string().nullable(), icon: z.enum(["star", "check", "bolt", "leaf", "heart", "shield", "chat", "tool", "home", "sun"]) })), placeholderFields: z.array(z.string()) }),
-  z.object({ kind: z.literal("features"), heading: z.string(), intro: z.string(), items: z.array(z.object({ title: z.string(), description: z.string() })), placeholderFields: z.array(z.string()) }),
+  z.object({ kind: z.literal("features"), heading: z.string(), intro: z.string(), items: z.array(z.object({ title: z.string(), description: z.string() })), steps: z.boolean().optional(), placeholderFields: z.array(z.string()) }),
   z.object({ kind: z.literal("gallery"), heading: z.string(), intro: z.string(), captions: z.array(z.string()), placeholderFields: z.array(z.string()) }),
   z.object({ kind: z.literal("testimonials"), heading: z.string(), placeholderFields: z.array(z.string()) }),
   z.object({ kind: z.literal("pricing"), heading: z.string(), intro: z.string(), tiers: z.array(z.object({ name: z.string(), price: z.string(), period: z.string().nullable(), features: z.array(z.string()), highlighted: z.boolean() })), disclaimer: z.string(), placeholderFields: z.array(z.string()) }),
@@ -119,6 +119,7 @@ const FlatSection = z.object({
   secondaryCtaLabel: z.string(),
   secondaryCtaHref: z.string(),
   items: z.array(z.object({ title: z.string(), text: z.string(), extra: z.string() })),
+  layout: z.enum(["default", "steps"]).describe('"steps" only for a features section whose items are an ordered process'),
   placeholderFields: z.array(z.string()),
 });
 export type FlatSection = z.infer<typeof FlatSection>;
@@ -141,7 +142,7 @@ export function flatToSection(f: FlatSection): SectionWire {
     case "hero": return { kind: "hero", eyebrow: f.eyebrow, heading: f.heading, subheading: f.subheading, primaryCta: cta(f.ctaLabel, f.ctaHref) ?? { label: "Get in touch", href: "#contact" }, secondaryCta: cta(f.secondaryCtaLabel, f.secondaryCtaHref), placeholderFields: ph };
     case "about": return { kind: "about", heading: f.heading, body: f.body || f.subheading, placeholderFields: ph };
     case "services": return { kind: "services", heading: f.heading, intro: f.subheading, items: f.items.map((i, n) => ({ title: i.title, description: i.text, priceNote: null, icon: ICON_CYCLE[n % ICON_CYCLE.length]! })), placeholderFields: ph };
-    case "features": return { kind: "features", heading: f.heading, intro: f.subheading, items: f.items.map((i) => ({ title: i.title, description: i.text })), placeholderFields: ph };
+    case "features": return { kind: "features", heading: f.heading, intro: f.subheading, items: f.items.map((i) => ({ title: i.title, description: i.text })), steps: f.layout === "steps", placeholderFields: ph };
     case "gallery": return { kind: "gallery", heading: f.heading, intro: f.subheading, captions: f.items.map((i) => i.title), placeholderFields: ph };
     case "testimonials": return { kind: "testimonials", heading: f.heading, placeholderFields: ph };
     case "pricing": return { kind: "pricing", heading: f.heading, intro: f.subheading, tiers: f.items.map((i, n) => ({ name: i.title, price: i.extra || "Contact us for a quote", period: null, features: i.text.split(/\s*[;\n]\s*/).filter(Boolean), highlighted: n === 1 })), disclaimer: f.note, placeholderFields: ph };
@@ -158,7 +159,7 @@ export function flatToContent(f: ContentFlatWire): ContentWire {
   return { ...f, pages: f.pages.map((p) => ({ ...p, sections: p.sections.map(flatToSection) })) };
 }
 
-const blank = { eyebrow: "", heading: "", subheading: "", body: "", note: "", ctaLabel: "", ctaHref: "", secondaryCtaLabel: "", secondaryCtaHref: "", items: [] as FlatSection["items"], placeholderFields: [] as string[] };
+const blank = { eyebrow: "", heading: "", subheading: "", body: "", note: "", ctaLabel: "", ctaHref: "", secondaryCtaLabel: "", secondaryCtaHref: "", items: [] as FlatSection["items"], layout: "default" as FlatSection["layout"], placeholderFields: [] as string[] };
 
 /** Inverse mapping, used by the fixture provider so fixtures exercise the same flat path as real AI. */
 export function sectionToFlat(s: SectionWire): FlatSection {
@@ -167,7 +168,7 @@ export function sectionToFlat(s: SectionWire): FlatSection {
     case "hero": return { ...b, eyebrow: s.eyebrow, subheading: s.subheading, ctaLabel: s.primaryCta.label, ctaHref: s.primaryCta.href, secondaryCtaLabel: s.secondaryCta?.label ?? "", secondaryCtaHref: s.secondaryCta?.href ?? "" };
     case "about": return { ...b, body: s.body };
     case "services": return { ...b, subheading: s.intro, items: s.items.map((i) => ({ title: i.title, text: i.description, extra: "" })) };
-    case "features": return { ...b, subheading: s.intro, items: s.items.map((i) => ({ title: i.title, text: i.description, extra: "" })) };
+    case "features": return { ...b, subheading: s.intro, items: s.items.map((i) => ({ title: i.title, text: i.description, extra: "" })), layout: s.steps ? "steps" : "default" };
     case "gallery": return { ...b, subheading: s.intro, items: s.captions.map((c) => ({ title: c, text: "", extra: "" })) };
     case "pricing": return { ...b, subheading: s.intro, note: s.disclaimer, items: s.tiers.map((t) => ({ title: t.name, text: t.features.join("; "), extra: t.price })) };
     case "faq": return { ...b, items: s.items.map((i) => ({ title: i.question, text: i.answer, extra: "" })) };

@@ -7,10 +7,14 @@
     "test": "playwright test"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "1.16.0",
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.65.2",
     "@siteforge/contracts": "workspace:*",
+    "@siteforge/generation": "workspace:*",
+    "@siteforge/providers": "workspace:*",
     "@siteforge/renderer": "workspace:*",
-    "@siteforge/testing": "workspace:*"
+    "@siteforge/testing": "workspace:*",
+    "zod": "4.6.7"
   }
 }

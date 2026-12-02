@@ -11,6 +11,16 @@ const text = (r: ReturnType<typeof renderSite>, path: string) => {
 };
 
 describe("renderSite", () => {
+  it("renders the features 'steps' variant as an ordered list", () => {
+    const site = fixtureSite();
+    const page = site.pages[0]!;
+    const sec = page.sections.find((x) => x.kind === "features")!;
+    (sec as { variant: string }).variant = "steps";
+    const r = renderSite(site, opts);
+    const html = r.files.find((f) => f.kind === "text" && f.path.endsWith("index.html") && f.content.includes('class="s features'));
+    expect(html && html.kind === "text" && html.content).toMatch(/<ol class="steps"><li><span class="step-n" aria-hidden="true">1<\/span>/);
+  });
+
   it("validates the fixture", () => {
     expect(SiteSchema.safeParse(fixtureSite()).success).toBe(true);
   });

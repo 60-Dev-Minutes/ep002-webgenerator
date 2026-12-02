@@ -5,3 +5,4 @@ export * from "./assemble.js";
 export * from "./edits.js";
 export * from "./illustrations.js";
 export * from "./fixture-provider.js";
+export * from "./playbooks.js";

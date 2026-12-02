@@ -76,7 +76,7 @@ export function assembleSite(a: AssembleInput): Site {
         return { ...base, kind: "services", provenance: prov, content: c({ heading: clip(w.heading, 160), intro: clip(w.intro, 400) || undefined, items }) } as Section;
       }
       case "features":
-        return { ...base, kind: "features", provenance: prov, content: c({ heading: clip(w.heading, 160), intro: clip(w.intro, 400) || undefined, items: w.items.slice(0, 12).map((x) => ({ title: clip(x.title, 120), description: clip(x.description, 400) })) }) } as Section;
+        return { ...base, variant: w.steps ? "steps" : base.variant, kind: "features", provenance: prov, content: c({ heading: clip(w.heading, 160), intro: clip(w.intro, 400) || undefined, items: w.items.slice(0, 12).map((x) => ({ title: clip(x.title, 120), description: clip(x.description, 400) })) }) } as Section;
       case "gallery":
         if (gallery.length === 0) return null;
         return { ...base, kind: "gallery", provenance: prov, content: c({ heading: clip(w.heading, 160), intro: clip(w.intro, 400) || undefined, images: gallery.slice(0, 24).map((g, i) => ({ assetId: g.id, caption: clip(w.captions[i], 120) || undefined })) }) } as Section;

@@ -15,6 +15,7 @@ import { ProviderError, type Deployer, type StaticFile, type TextProvider, type 
 import {
   generateConcepts, generateContent, assembleSite, extractStrings, translateStrings, applyTranslations, proposeEdit, illustrationSvg, motifFor,
   type CallRecord, type ContentWire,
+  PROMPTS, lintContent, playbookFor,
 } from "@siteforge/generation";
 
 /** Minimal step abstraction: Cloudflare Workflows `step` in production, an in-memory executor in tests. */
@@ -272,7 +273,7 @@ async function runBuild(d: Deps, step: Step, job: JobRow, input: { conceptId: st
     await run(
       d.db,
       `INSERT INTO brand_kits (id, tenant_id, project_id, concept_id, status, manifest_json, zip_key, template_version, prompt_version, created_at) VALUES (?,?,?,?, 'ready', ?, ?, 1, ?, ?) ON CONFLICT(id) DO NOTHING`,
-      kitId, job.tenant_id, projectId, input.conceptId, JSON.stringify(manifest), key(job.tenant_id, projectId, `brand/${kitId}/`), "content-v2", nowIso(),
+      kitId, job.tenant_id, projectId, input.conceptId, JSON.stringify(manifest), key(job.tenant_id, projectId, `brand/${kitId}/`), PROMPTS.content.version, nowIso(),
     );
     return kitId;
   });
@@ -291,7 +292,9 @@ async function runBuild(d: Deps, step: Step, job: JobRow, input: { conceptId: st
     return id;
   });
   const dep = await runDeploySteps(d, step, job, deploymentId);
-  return { revisionId: revision.id, revisionVersion: revision.version, deployment: dep, translationsMissing: translationReport, source: d.text.name };
+  // Design-guideline lint (docs/design/DESIGN_PLAYBOOK.md), recorded for quality tracking; never blocks a build.
+  const lint = lintContent(content, playbookFor(q));
+  return { revisionId: revision.id, revisionVersion: revision.version, deployment: dep, translationsMissing: translationReport, source: d.text.name, guidelines: { playbook: playbookFor(q).id, score: lint.score, issues: lint.issues.slice(0, 20) } };
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -87,9 +87,17 @@ function services(s: SectionOf<"services">, ctx: RenderContext, alt: boolean): H
 function features(s: SectionOf<"features">, ctx: RenderContext, alt: boolean): Html {
   const c = contentFor(s, ctx);
   if (!c) return raw("");
-  return html`<section class="s features ${alt ? "alt" : ""}" id="${s.id}"><div class="wrap"><h2${f(ctx, "heading")}>${c.heading}</h2>${c.intro ? html`<p class="lead"${f(ctx, "intro")}>${c.intro}</p>` : ""}<div class="cards">${c.items.map(
-    (it, i) => html`<article class="card"><h3${f(ctx, `items.${i}.title`)}>${it.title}</h3><p${f(ctx, `items.${i}.description`)}>${it.description}</p></article>`,
-  )}</div></div></section>`;
+  const head = html`<h2${f(ctx, "heading")}>${c.heading}</h2>${c.intro ? html`<p class="lead"${f(ctx, "intro")}>${c.intro}</p>` : ""}`;
+  // "steps": an ordered process (e.g. quote → plan → build → handover). Real <ol> so the order is announced.
+  const body =
+    s.variant === "steps"
+      ? html`<ol class="steps">${c.items.map(
+          (it, i) => html`<li><span class="step-n" aria-hidden="true">${String(i + 1)}</span><div><h3${f(ctx, `items.${i}.title`)}>${it.title}</h3><p${f(ctx, `items.${i}.description`)}>${it.description}</p></div></li>`,
+        )}</ol>`
+      : html`<div class="cards">${c.items.map(
+          (it, i) => html`<article class="card"><h3${f(ctx, `items.${i}.title`)}>${it.title}</h3><p${f(ctx, `items.${i}.description`)}>${it.description}</p></article>`,
+        )}</div>`;
+  return html`<section class="s features ${s.variant === "steps" ? "steps-variant" : ""} ${alt ? "alt" : ""}" id="${s.id}"><div class="wrap">${head}${body}</div></section>`;
 }
 
 function gallery(s: SectionOf<"gallery">, ctx: RenderContext, alt: boolean): Html {

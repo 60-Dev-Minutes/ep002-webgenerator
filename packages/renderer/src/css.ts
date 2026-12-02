@@ -58,7 +58,8 @@ body{margin:0;font-family:var(--f-body);font-size:1.0625rem;line-height:1.65;col
 img{max-width:100%;height:auto;display:block}
 a{color:var(--c-link)}
 a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid var(--c-accent);outline-offset:3px}
-h1,h2,h3{font-family:var(--f-heading);line-height:1.15;margin:0 0 .6em;letter-spacing:-.01em;hyphens:auto;overflow-wrap:anywhere}
+h1,h2,h3{font-family:var(--f-heading);line-height:1.15;margin:0 0 .6em;letter-spacing:-.01em;hyphens:manual;overflow-wrap:break-word;text-wrap:balance}
+@media (max-width:480px){h1,h2,h3{hyphens:auto;overflow-wrap:anywhere}}
 h1{font-size:clamp(2.1rem,6vw,var(--fs-1))}h2{font-size:clamp(1.6rem,4vw,var(--fs-2))}h3{font-size:var(--fs-4)}
 p{margin:0 0 1em}
 .wrap{inline-size:min(1160px,100% - 2.5rem);margin-inline:auto}
@@ -112,6 +113,11 @@ section.s.alt{background:var(--c-surface);color:var(--c-surface-text)}
 .card{background:var(--c-bg);color:var(--c-text);border:1px solid var(--c-border);border-radius:var(--radius);padding:1.5rem}
 section.alt .card{background:var(--c-bg)}
 .card h3{margin-block-end:.4em}.card p{color:var(--c-muted);margin:0}
+.steps{list-style:none;padding:0;margin:2rem 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1.5rem}
+.steps li{display:flex;gap:1rem;align-items:flex-start}
+.step-n{flex:none;display:grid;place-items:center;inline-size:2.5rem;block-size:2.5rem;border-radius:999px;background:var(--c-primary);color:var(--c-on-primary);font-family:var(--f-heading);font-weight:700;font-size:1.1rem}
+.steps h3{margin-block:.35em .3em}.steps p{color:var(--c-muted);margin:0}
+.about p,.faq p,.cta p,.blog p{max-inline-size:70ch}
 .icon{inline-size:2.25rem;block-size:2.25rem;border-radius:var(--radius);display:grid;place-items:center;background:var(--c-primary);color:var(--c-on-primary);margin-block-end:1rem}
 .list-items{list-style:none;padding:0;margin:2rem 0 0;display:grid;gap:1rem}
 .list-items li{display:grid;grid-template-columns:1fr auto;gap:1rem;padding-block:1rem;border-block-end:1px solid var(--c-border)}

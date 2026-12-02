@@ -356,6 +356,9 @@ importers:
 
   tests/e2e:
     devDependencies:
+      '@anthropic-ai/sdk':
+        specifier: 1.16.0
+        version: 1.16.0(zod@4.6.7)
       '@axe-core/playwright':
         specifier: 4.14.1
         version: 4.14.1(playwright-core@1.65.2)
@@ -365,12 +368,21 @@ importers:
       '@siteforge/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@siteforge/generation':
+        specifier: workspace:*
+        version: link:../../packages/generation
+      '@siteforge/providers':
+        specifier: workspace:*
+        version: link:../../packages/providers
       '@siteforge/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
       '@siteforge/testing':
         specifier: workspace:*
         version: link:../../packages/testing
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
 packages:
 

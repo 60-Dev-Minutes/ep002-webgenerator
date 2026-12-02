@@ -96,7 +96,7 @@ export const SECTION_VARIANTS: Record<SectionKind, readonly string[]> = {
   hero: ["split", "centered", "full-bleed", "stacked"],
   about: ["image-left", "image-right", "text-only"],
   services: ["cards", "list", "columns"],
-  features: ["grid", "alternating"],
+  features: ["grid", "alternating", "steps"],
   gallery: ["grid", "masonry"],
   testimonials: ["cards", "single"],
   pricing: ["cards", "table"],

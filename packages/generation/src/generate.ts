@@ -4,7 +4,14 @@ import {
 import { untrusted, ProviderError, type TextProvider, type StructuredResult } from "@siteforge/providers";
 import { effectivePalette, contrastRatio } from "@siteforge/renderer";
 import { ConceptWire, ContentFlatWire, TranslationWire, flatToContent, type ContentWire as ContentWireT } from "./wire.js";
-import { PROMPTS } from "./prompts.js";
+import { PROMPTS, LEGACY_PROMPTS } from "./prompts.js";
+import { enforceConceptRules, playbookFor, playbookPrompt, type EnforcementNote } from "./playbooks.js";
+
+export interface GenerationOptions {
+  /** false = previous prompts without playbooks or enforcement (design eval baseline only). Default true. */
+  guidelines?: boolean;
+  onEnforcement?: (conceptIndex: number, notes: EnforcementNote[]) => void;
+}
 
 /** Remove personal contact data before sending the questionnaire to an AI provider. */
 export function redactForAi(q: QuestionnaireSubmit) {
@@ -63,16 +70,19 @@ export function checkThemeAccessibility(theme: Theme): string[] {
 /**
  * Stage: three concept briefs. One constrained repair attempt on invalid or too-similar output (spec §5.3).
  */
-export async function generateConcepts(provider: TextProvider, q: QuestionnaireSubmit, requestId: string, onCall: (c: CallRecord) => Promise<void>): Promise<ConceptBrief[]> {
-  const baseInput = untrusted("questionnaire", redactForAi(q));
+export async function generateConcepts(provider: TextProvider, q: QuestionnaireSubmit, requestId: string, onCall: (c: CallRecord) => Promise<void>, opts: GenerationOptions = {}): Promise<ConceptBrief[]> {
+  const guidelines = opts.guidelines !== false;
+  const pb = playbookFor(q);
+  const prompt = guidelines ? PROMPTS.concepts : LEGACY_PROMPTS.concepts;
+  const baseInput = guidelines ? `${untrusted("questionnaire", redactForAi(q))}\n\n${playbookPrompt(pb)}` : untrusted("questionnaire", redactForAi(q));
   let input = baseInput;
   for (let attempt = 0; attempt < 2; attempt++) {
     const res = await provider.generateStructured({
-      system: PROMPTS.concepts.system,
+      system: prompt.system,
       input,
       schema: ConceptWire,
       maxOutputTokens: 12000,
-      promptVersion: PROMPTS.concepts.version,
+      promptVersion: guidelines ? `${prompt.version}+${pb.id}` : prompt.version,
       requestId,
       stage: "concepts",
     });
@@ -82,7 +92,12 @@ export async function generateConcepts(provider: TextProvider, q: QuestionnaireS
     if (res.output.concepts.length !== 3) problems.push(`Expected exactly 3 concepts, got ${res.output.concepts.length}`);
     for (const [i, w] of res.output.concepts.slice(0, 3).entries()) {
       const parsed = ConceptBriefSchema.safeParse(wireToBrief(w));
-      if (parsed.success) briefs.push(parsed.data);
+      if (parsed.success) {
+        if (!guidelines) { briefs.push(parsed.data); continue; }
+        const enforced = enforceConceptRules(parsed.data, q, pb);
+        if (enforced.notes.length) opts.onEnforcement?.(i, enforced.notes);
+        briefs.push(ConceptBriefSchema.parse(enforced.brief));
+      }
       else problems.push(`Concept ${i + 1}: ${parsed.error.issues.slice(0, 4).map((x) => `${x.path.join(".")} ${x.message}`).join("; ")}`);
     }
     if (briefs.length === 3) {
@@ -101,18 +116,23 @@ export async function generateContent(
   brief: ConceptBrief,
   requestId: string,
   onCall: (c: CallRecord) => Promise<void>,
+  opts: GenerationOptions = {},
 ): Promise<ContentWireT> {
+  const guidelines = opts.guidelines !== false;
+  const pb = playbookFor(q);
+  const prompt = guidelines ? PROMPTS.content : LEGACY_PROMPTS.content;
   const pages = q.singlePage ? ["home"] : dedupe(["home", ...(q.pages ?? ["services", "contact"])]).filter((p) => p !== "testimonials");
   const res = await provider.generateStructured({
-    system: PROMPTS.content.system,
+    system: prompt.system,
     input: [
       untrusted("questionnaire", redactForAi(q)),
+      guidelines ? playbookPrompt(pb) : "",
       untrusted("concept", { name: brief.name, family: brief.family, sectionPlan: brief.sectionPlan, heroHeadline: brief.heroHeadline, heroSubheading: brief.heroSubheading, moodWords: brief.moodWords }),
       `Default language: ${q.defaultLocale}. Pages to produce: ${pages.join(", ")}. singlePage: ${q.singlePage ? "true" : "false"}. Blog requested: ${pages.includes("blog") ? "yes" : "no"}.`,
-    ].join("\n\n"),
+    ].filter(Boolean).join("\n\n"),
     schema: ContentFlatWire,
     maxOutputTokens: 24000,
-    promptVersion: PROMPTS.content.version,
+    promptVersion: guidelines ? `${prompt.version}+${pb.id}` : prompt.version,
     requestId,
     stage: "content",
   });

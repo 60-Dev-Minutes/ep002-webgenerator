@@ -26,6 +26,23 @@ export const FONT_FAMILIES = {
 export type FontKey = keyof typeof FONT_FAMILIES;
 export const FontKeySchema = z.enum(Object.keys(FONT_FAMILIES) as [FontKey, ...FontKey[]]);
 
+/**
+ * Curated heading → body pairings used for AI-generated concepts (docs/design/DESIGN_PLAYBOOK.md §3).
+ * Display faces (Playfair Display, Fraunces, Space Grotesk) are headings only; body faces are chosen for
+ * long-form legibility. Customers can still pick any combination in the editor; this only constrains the AI.
+ */
+export const FONT_PAIRINGS: Record<FontKey, readonly FontKey[]> = {
+  "playfair-display": ["inter", "dm-sans", "work-sans"],
+  fraunces: ["inter", "dm-sans", "manrope"],
+  lora: ["lora", "inter", "dm-sans"],
+  "space-grotesk": ["inter", "dm-sans", "work-sans"],
+  manrope: ["manrope", "inter", "lora"],
+  inter: ["inter", "lora"],
+  "dm-sans": ["dm-sans", "inter", "lora"],
+  "work-sans": ["work-sans", "inter", "lora"],
+};
+export const isCuratedPairing = (heading: FontKey, body: FontKey) => FONT_PAIRINGS[heading].includes(body);
+
 export const ThemeSchema = z
   .object({
     colors: z

@@ -37,6 +37,7 @@ logged separately. All costs are recorded as measured. Estimates are labelled as
 |---|---|---|
 | Development model usage | TBD | Claude Code usage report (operator) |
 | Runtime AI generation | US$0.545 (estimated; reconcile with the Anthropic invoice) | staging `cost_ledger` |
+| Design eval (playbook v1.0 and v1.1, 2 rounds × 8 businesses × 2 arms + judge) | US$4.21 (estimated) | `tests/e2e/design-eval/out/*.json` |
 | Infrastructure | Existing Workers Paid plan; R2 enabled (free tier); Email Service; no domain purchases | Cloudflare billing |
 
 ## Decisions and deviations

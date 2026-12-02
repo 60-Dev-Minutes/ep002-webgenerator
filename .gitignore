@@ -37,3 +37,6 @@ tests/e2e/evidence/
 
 # Large generated media (promo videos) are shared out-of-band, not committed
 media/
+
+# Design eval outputs (screenshots, generated content)
+tests/e2e/design-eval/out/
