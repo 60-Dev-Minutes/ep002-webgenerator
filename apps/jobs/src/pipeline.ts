@@ -13,7 +13,7 @@ import { renderSite, renderConceptSvg, type RenderedFile } from "@siteforge/rend
 import { buildBrandKit, brandZip, type FontSet, type Rasterizer } from "@siteforge/brand";
 import { ProviderError, type Deployer, type StaticFile, type TextProvider, type StructuredResult } from "@siteforge/providers";
 import {
-  generateConcepts, generateContent, assembleSite, extractStrings, translateStrings, applyTranslations, proposeEdit, illustrationSvg,
+  generateConcepts, generateContent, assembleSite, extractStrings, translateStrings, applyTranslations, proposeEdit, illustrationSvg, motifFor,
   type CallRecord, type ContentWire,
 } from "@siteforge/generation";
 
@@ -214,7 +214,7 @@ async function runBuild(d: Deps, step: Step, job: JobRow, input: { conceptId: st
     // Deterministic illustrations fill the hero/gallery when photos are missing.
     const needed = Math.max(0, 4 - list.length);
     for (let i = 0; i < needed; i++) {
-      const svg = illustrationSvg(brief, i + 1);
+      const svg = illustrationSvg(brief, i + 1, 1200, 900, motifFor(`${q.industry ?? ""} ${q.description}`));
       const sha = await sha256Hex(svg);
       const storageKey = key(job.tenant_id, projectId, `assets/${sha}.svg`);
       await d.files.put(storageKey, svg, { httpMetadata: { contentType: "image/svg+xml" } });

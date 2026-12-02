@@ -60,7 +60,7 @@ export function BrandKit() {
           {images.map((f) => (
             <li key={f.path} className="overflow-hidden rounded-lg border border-zinc-200">
               <div className={`grid h-36 place-items-center p-3 ${f.path.includes("dark") || f.path.includes("mono-white") ? "bg-zinc-900" : "bg-[repeating-conic-gradient(#f4f4f5_0_25%,#fff_0_50%)] bg-[length:16px_16px]"}`}>
-                <img src={file(f.path)} alt={f.description} className="max-h-full max-w-full object-contain" loading="lazy" />
+                <img src={file(f.path)} alt={f.description} className="h-28 w-auto max-w-full object-contain" loading="lazy" />
               </div>
               <p className="p-2 text-xs text-zinc-600">{f.description}</p>
             </li>

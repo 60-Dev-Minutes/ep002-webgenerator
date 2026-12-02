@@ -101,7 +101,9 @@ export const ops = (env: ApiEnv): OpsConfig => parseOpsConfig(env.OPS_CONFIG);
 export function mailer(env: ApiEnv): Mailer {
   if (env.ENVIRONMENT === "local") return localMailer;
   const o = ops(env);
-  return new CloudflareEmailMailer(env.EMAIL, { email: env.EMAIL_FROM, name: "SiteForge" }, env.ENVIRONMENT === "production" ? o.emailAllowlist : (o.emailAllowlist ?? []).map((x) => x.toLowerCase()));
+  // emailAllowlist: null = deliver to the address the user entered (operator decision for staging, 2026-12-02);
+  // a list = only those recipients (e.g. closed testing).
+  return new CloudflareEmailMailer(env.EMAIL, { email: env.EMAIL_FROM, name: "SiteForge" }, o.emailAllowlist ? o.emailAllowlist.map((x) => x.toLowerCase()) : null);
 }
 
 /** Local development only. Read via GET /api/v1/dev/outbox (404 outside ENVIRONMENT=local). */

@@ -105,6 +105,8 @@ section.s.alt{background:var(--c-surface);color:var(--c-surface-text)}
 .hero.full-bleed .btn.secondary{background:transparent;color:var(--c-on-primary)}
 .hero.stacked .media{margin-block-start:2.5rem}
 .hero .media img,.about img{border-radius:var(--radius);inline-size:100%;object-fit:cover}
+.hero.stacked .media img,.hero.full-bleed .media img,.hero.centered .media img{max-block-size:440px}
+.hero.full-bleed .media,.hero.centered .media{margin-block-start:2.5rem}
 @media (max-width:820px){.hero.split .grid{grid-template-columns:1fr}}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1.25rem;margin-block-start:2rem}
 .card{background:var(--c-bg);color:var(--c-text);border:1px solid var(--c-border);border-radius:var(--radius);padding:1.5rem}
