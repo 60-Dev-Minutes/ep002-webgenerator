@@ -47,6 +47,7 @@ jobs:
       - name: Local secrets for the run
         run: |
           printf "AUTH_SECRET=%s\nPREVIEW_SIGNING_KEY=%s\nSUBSCRIBER_HMAC_KEY=%s\n" "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > apps/api/.dev.vars
+          printf "OPS_CONFIG='{\"operatorEmail\":\"ops@example.test\"}'\n" >> apps/api/.dev.vars
       - run: pnpm db:migrate:local
       - name: Start local stack (fixture providers)
         run: (pnpm dev:local > dev.log 2>&1 &) && npx wait-on -t 120000 http://localhost:8787/api/health
