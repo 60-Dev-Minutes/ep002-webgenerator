@@ -33,6 +33,12 @@ test("full customer journey: questionnaire → concepts → build → CMS edit �
   await page.screenshot({ path: shot("02-concepts"), fullPage: true });
 
   await page.getByRole("button", { name: "Build this concept" }).first().click();
+  // Progress is a modal with named steps, not just a status label.
+  const progress = page.getByRole("dialog", { name: /Building your website|Your website is ready/ });
+  await expect(progress).toBeVisible();
+  await expect(progress.getByRole("progressbar", { name: "Overall progress" })).toBeVisible();
+  await expect(progress.getByText("Creating your brand kit")).toBeVisible();
+  await page.screenshot({ path: shot("02b-build-progress"), fullPage: false });
   await expect(page.getByText("Private draft preview")).toBeVisible({ timeout: 180_000 });
   const frame = page.frameLocator('iframe[title="Draft preview"]');
   await expect(frame.locator("h1").first()).toBeVisible();

@@ -160,9 +160,11 @@ export async function runJob(d: Deps, step: Step, jobId: string): Promise<void> 
 
 async function runConcepts(d: Deps, step: Step, job: JobRow, input: { snapshotId: string; batchId: string }) {
   const q = await loadQuestionnaire(d, job, input.snapshotId);
+  await setJobProgress(d.db, job.id, { stage: "concepts", pct: 10 });
   const briefs = await tracked(d, step, job, "concept_briefs", () =>
     withBudget(d, job, "concepts", d.text.estimateMaxCostMicros(JSON.stringify(q).length, 12000) * 2, (onCall) => generateConcepts(d.text, q, job.id, onCall)),
   );
+  await setJobProgress(d.db, job.id, { stage: "mockups", pct: 85 });
   const ids = await tracked(d, step, job, "concept_mockups", async () => {
     const stmts: D1PreparedStatement[] = [];
     const ids: string[] = [];
@@ -275,7 +277,7 @@ async function runBuild(d: Deps, step: Step, job: JobRow, input: { conceptId: st
     return kitId;
   });
 
-  await setJobProgress(d.db, job.id, { stage: "deploy", pct: 80 });
+  await setJobProgress(d.db, job.id, { stage: "publish", pct: 80 });
   const deploymentId = await tracked(d, step, job, "deploy_intent", async () => {
     const existing = await first<{ id: string }>(d.db, "SELECT id FROM deployments WHERE intent_key = ?", `${job.id}:demo`);
     if (existing) return existing.id;
@@ -336,6 +338,7 @@ export async function runDeploySteps(d: Deps, step: Step, job: JobRow, deploymen
   if (dep.status === "ready") return { deploymentId, url: dep.url, status: "ready" };
   try {
     if (!(await flagEnabled(d.db, "deployments"))) throw new FatalJobError("FEATURE_DISABLED", "Deployments are paused by the operator.");
+    await setJobProgress(d.db, job.id, { stage: "publish", pct: 82 });
     const uploaded = await tracked(d, step, job, `deploy_upload_${deploymentId}`, async () => {
       await updateDeployment(d.db, deploymentId, ["requested", "allocating"], { status: "allocating" });
       const project = (await first<{ public_site_id: string }>(d.db, "SELECT public_site_id FROM projects WHERE tenant_id = ? AND id = ?", dep.tenant_id, dep.project_id))!;
@@ -385,6 +388,7 @@ export async function runDeploySteps(d: Deps, step: Step, job: JobRow, deploymen
     let verified = false;
     // New Pages projects need ~1 minute (sometimes more) before their certificate serves. Up to ~12 minutes total.
     for (let attempt = 0; attempt < 14 && !verified; attempt++) {
+      await setJobProgress(d.db, job.id, { stage: "verify", pct: 88 + Math.min(attempt, 10), attempt: attempt + 1 });
       verified = await step.do(`deploy_verify_${deploymentId}_${attempt}`, async () => verifyDeployment(d, uploaded.url, uploaded.siteId, uploaded.name, uploaded.providerDeploymentId));
       if (!verified) await step.sleep(`deploy_wait_${deploymentId}_${attempt}`, Math.min(10_000 * (attempt + 1), 90_000));
     }

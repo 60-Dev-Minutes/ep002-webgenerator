@@ -2,7 +2,7 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import {
   ensurePersonalTenant, createProject, getProject, listProjects, applyCredit, creditBalance, reserveBudget, releaseBudget,
-  createJob, appendRevision, saveDraft, resolveEntitlements, newId, nowIso, type TenantCtx,
+  createJob, setJobProgress, appendRevision, saveDraft, resolveEntitlements, newId, nowIso, type TenantCtx,
 } from "../src/index.js";
 import { fixtureSite } from "@siteforge/testing";
 
@@ -86,6 +86,19 @@ describe("jobs", () => {
     expect(mismatch.outcome).toBe("idempotency_mismatch");
     const busy = await createJob(env.DB, limits, { tenantId: a.tenantId, projectId: null, kind: "concepts", idempotencyKey: "k2", input: { x: 3 }, createdBy: a.userId });
     expect(busy.outcome).toBe("tenant_busy");
+  });
+
+  it("job progress never moves backwards (workflow replays re-run progress calls)", async () => {
+    const a = await user("P");
+    const r = await createJob(env.DB, { perTenant: 5, global: 1000 }, { tenantId: a.tenantId, projectId: null, kind: "build", idempotencyKey: "p1", input: {}, createdBy: a.userId });
+    if (r.outcome !== "created") throw new Error(r.outcome);
+    const read = async () => JSON.parse((await env.DB.prepare("SELECT progress_json FROM jobs WHERE id = ?").bind(r.job.id).first<{ progress_json: string }>())!.progress_json);
+    await setJobProgress(env.DB, r.job.id, { stage: "content", pct: 10 });
+    await setJobProgress(env.DB, r.job.id, { stage: "verify", pct: 90 });
+    await setJobProgress(env.DB, r.job.id, { stage: "content", pct: 10 }); // replay
+    expect(await read()).toEqual({ stage: "verify", pct: 90 });
+    await setJobProgress(env.DB, r.job.id, { stage: "verify", pct: 91, attempt: 2 });
+    expect(await read()).toMatchObject({ pct: 91, attempt: 2 });
   });
 
   it("enforces the global cap under concurrency", async () => {

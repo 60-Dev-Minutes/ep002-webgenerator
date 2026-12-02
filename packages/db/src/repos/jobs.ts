@@ -91,8 +91,16 @@ export async function transitionJob(db: D1Database, jobId: string, from: JobStat
   return (await run(db, `UPDATE jobs SET ${sets.join(", ")} WHERE id = ? AND status IN (${from.map(() => "?").join(",")})`, ...params, jobId, ...from)) === 1;
 }
 
-export async function setJobProgress(db: D1Database, jobId: string, progress: Record<string, unknown>): Promise<void> {
-  await run(db, "UPDATE jobs SET progress_json = ?, updated_at = ? WHERE id = ?", JSON.stringify(progress), nowIso(), jobId);
+/**
+ * Progress only moves forward: Workflows replay `run()` after every sleep/restart, which re-executes the
+ * progress calls before the cached steps, and the dashboard must never see the bar jump backwards.
+ */
+export async function setJobProgress(db: D1Database, jobId: string, progress: { stage: string; pct: number } & Record<string, unknown>): Promise<void> {
+  await run(
+    db,
+    "UPDATE jobs SET progress_json = ?, updated_at = ? WHERE id = ? AND COALESCE(json_extract(progress_json, '$.pct'), -1) < ?",
+    JSON.stringify(progress), nowIso(), jobId, progress.pct,
+  );
 }
 
 export async function setJobReservation(db: D1Database, jobId: string, reservationId: string | null): Promise<void> {

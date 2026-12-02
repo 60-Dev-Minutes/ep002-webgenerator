@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { Check, Monitor, Smartphone, RefreshCw } from "lucide-react";
 import type { ConceptBrief, QuestionnaireDraft } from "@siteforge/contracts";
 import { renderConceptSvg, effectivePalette } from "@siteforge/renderer";
 import { FONT_FAMILIES } from "@siteforge/contracts";
-import { api, ApiError, errorMessage, newIdempotencyKey } from "../api.js";
-import { Alert, Badge, Button, Card, Progress, Spinner } from "../components/ui.js";
+import { api, ApiError, errorMessage, newIdempotencyKey, type JobView } from "../api.js";
+import { Alert, Badge, Button, Progress, Spinner } from "../components/ui.js";
+import { JobProgressDialog } from "../components/JobProgressDialog.js";
 import { useJob, useProject } from "./Project.js";
 
 interface ConceptItem { id: string; batchId: string; ordinal: number; brief: ConceptBrief; source: "ai" | "fixture"; current: boolean; createdAt: string }
@@ -17,6 +18,13 @@ export function Concepts() {
   const [concepts, setConcepts] = useState<ConceptItem[] | null>(null);
   const [q, setQ] = useState<QuestionnaireDraft>({});
   const [activeJob, setActiveJob] = useState<string | null>(null);
+  const [activeKind, setActiveKind] = useState<"concepts" | "build">("concepts");
+  const [buildingName, setBuildingName] = useState<string | null>(null);
+  // The progress modal can be hidden ("keep working") and stays open after the job ends to show the outcome.
+  const [hiddenJob, setHiddenJob] = useState<string | null>(null);
+  const hiddenRef = useRef<string | null>(null);
+  hiddenRef.current = hiddenJob;
+  const [endedJob, setEndedJob] = useState<JobView | null>(null);
   const [lastFailed, setLastFailed] = useState<JobSummary | null>(null);
   const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
   const [error, setError] = useState<string | null>(null);
@@ -30,19 +38,28 @@ export function Concepts() {
     ]);
     setConcepts(c.items);
     setQ(qq.data);
-    const running = jobs.items.find((j) => ["queued", "running", "waiting"].includes(j.status));
+    const running = jobs.items.find((j) => ["queued", "running", "waiting"].includes(j.status) && (j.kind === "build" || j.kind === "concepts"));
     setActiveJob(running?.id ?? null);
+    if (running) setActiveKind(running.kind as "concepts" | "build");
     const latest = jobs.items[0];
     setLastFailed(latest && latest.status === "failed" ? latest : null);
   };
   useEffect(() => void load().catch((e) => setError(errorMessage(e))), [project.id]);
 
-  const job = useJob(activeJob, async (j) => {
+  const polled = useJob(activeJob, async (j) => {
     setActiveJob(null);
     await reload();
-    if (j.kind === "build" && j.status === "succeeded") nav(`/projects/${project.id}/site`);
-    else await load();
+    const wasHidden = hiddenRef.current === j.id;
+    if (j.kind === "build" && j.status === "succeeded") {
+      if (wasHidden) return nav(`/projects/${project.id}/site`);
+      setEndedJob(j);
+      setTimeout(() => nav(`/projects/${project.id}/site`), 1600);
+      return;
+    }
+    if (j.status !== "succeeded" && !wasHidden) setEndedJob(j);
+    await load();
   });
+  const job = polled && polled.id === activeJob ? polled : null;
 
   const current = useMemo(() => (concepts ?? []).filter((c) => c.current).slice(0, 3), [concepts]);
   const older = useMemo(() => (concepts ?? []).filter((c) => !c.current), [concepts]);
@@ -52,6 +69,9 @@ export function Concepts() {
     setError(null);
     try {
       const r = await api<{ jobId: string }>(`/projects/${project.id}/concepts/${c.id}/select`, { json: { confirmCredit }, idem: newIdempotencyKey("build") });
+      setBuildingName(c.brief.name);
+      setActiveKind("build");
+      setHiddenJob(null);
       setActiveJob(r.jobId);
       await reload();
     } catch (e) {
@@ -65,6 +85,8 @@ export function Concepts() {
     if (!confirm("Generate three new concepts? This uses 1 credit.")) return;
     try {
       const r = await api<{ jobId: string }>(`/projects/${project.id}/concept-jobs`, { json: { confirmCredit: true }, idem: newIdempotencyKey("concepts") });
+      setActiveKind("concepts");
+      setHiddenJob(null);
       setActiveJob(r.jobId);
     } catch (e) { setError(errorMessage(e)); }
   };
@@ -74,16 +96,27 @@ export function Concepts() {
     <div className="space-y-6">
       {error && <Alert tone="error">{error}</Alert>}
       {lastFailed && !activeJob && <Alert tone="error" title={`The last ${lastFailed.kind} job failed`}>{lastFailed.error?.message ?? "Unknown error"}. Any credit it used was refunded. You can try again.</Alert>}
-      {activeJob && (
-        <Card title={job?.kind === "build" ? "Building your website and brand kit" : "Designing three concepts"} description={job?.kind === "build" ? "Writing content, translating, creating your brand kit and publishing a preview. This can take several minutes; you can leave this page." : "Usually 1–3 minutes."}>
-          <Progress value={job?.progress?.pct ?? (job?.status === "running" ? 15 : 5)} label={(job?.progress?.stage ?? job?.status ?? "queued").replace(/_/g, " ")} />
-          {job?.steps && job.steps.length > 0 && (
-            <ol className="mt-4 grid gap-1 text-sm sm:grid-cols-2">
-              {job.steps.map((s) => <li key={s.step} className="flex items-center gap-2"><Badge tone={s.status === "succeeded" ? "green" : s.status === "failed" ? "red" : "blue"}>{s.status}</Badge> {s.step.replace(/_/g, " ")}{s.attempts > 1 ? ` (attempt ${s.attempts})` : ""}</li>)}
-            </ol>
-          )}
-          <Button variant="ghost" size="sm" className="mt-3" onClick={async () => { await api(`/jobs/${activeJob}/cancel`, { json: {} }); setActiveJob(null); await load(); }}>Cancel</Button>
-        </Card>
+      {activeJob && hiddenJob === activeJob && (
+        <div className="flex flex-wrap items-center gap-4 rounded-xl border border-zinc-200 bg-white px-5 py-3.5 shadow-sm" role="status">
+          <div className="min-w-[200px] flex-1">
+            <Progress value={job?.progress?.pct ?? 5} label={activeKind === "build" ? `Building ${buildingName ?? "your website"}` : "Designing three concepts"} />
+          </div>
+          <Button variant="secondary" size="sm" onClick={() => setHiddenJob(null)}>Show progress</Button>
+        </div>
+      )}
+      {((activeJob && hiddenJob !== activeJob) || endedJob) && (
+        <JobProgressDialog
+          key={endedJob?.id ?? activeJob ?? ""}
+          job={endedJob ?? job}
+          kind={endedJob ? (endedJob.kind === "build" ? "build" : "concepts") : activeKind}
+          title={activeKind === "build" ? "Building your website" : "Designing your concepts"}
+          subtitle={(() => { const name = buildingName ?? current.find((c) => c.id === project.selectedConceptId)?.brief.name; return [q.businessName, activeKind === "build" && name ? `concept "${name}"` : null].filter(Boolean).join(" · ") || undefined; })()}
+          locales={(q.locales ?? []).filter((l) => l !== q.defaultLocale)}
+          typical={activeKind === "build" ? "usually about 4 minutes. You can keep working or leave this page." : "usually under a minute."}
+          onHide={() => setHiddenJob(activeJob)}
+          onCancel={async () => { if (activeJob) await api(`/jobs/${activeJob}/cancel`, { json: {} }); setActiveJob(null); setEndedJob(null); await load(); }}
+          onClose={() => { const e = endedJob; setEndedJob(null); if (e?.kind === "build" && e.status === "succeeded") nav(`/projects/${project.id}/site`); }}
+        />
       )}
 
       {current.length > 0 && (
