@@ -108,3 +108,34 @@ export function mailer(env: ApiEnv): Mailer {
 
 /** Local development only. Read via GET /api/v1/dev/outbox (404 outside ENVIRONMENT=local). */
 export const localMailer = new LogMailer();
+
+/**
+ * Server-side Turnstile check for custom endpoints (sign-in uses Better Auth's captcha plugin).
+ * Fails closed outside local development when no secret is configured. Checks action and hostname so a
+ * token minted for another form or site can't be replayed here.
+ */
+export async function verifyTurnstile(
+  env: Pick<ApiEnv, "ENVIRONMENT" | "TURNSTILE_SECRET_KEY" | "APP_ORIGIN">,
+  token: string | undefined,
+  action: string,
+  ip: string | undefined,
+  fetcher: typeof fetch = (i, n) => fetch(i, n),
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  if (!env.TURNSTILE_SECRET_KEY) return env.ENVIRONMENT === "local" ? { ok: true } : { ok: false, reason: "captcha_not_configured" };
+  if (!token || token.length > 2048) return { ok: false, reason: "missing_token" };
+  const form = new FormData();
+  form.append("secret", env.TURNSTILE_SECRET_KEY);
+  form.append("response", token);
+  if (ip) form.append("remoteip", ip);
+  form.append("idempotency_key", crypto.randomUUID());
+  try {
+    const r = await fetcher("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form });
+    const d = (await r.json()) as { success?: boolean; action?: string; hostname?: string; "error-codes"?: string[] };
+    if (!d.success) return { ok: false, reason: (d["error-codes"] ?? ["failed"]).join(",") };
+    if (d.action !== action) return { ok: false, reason: "action_mismatch" };
+    if (d.hostname !== new URL(env.APP_ORIGIN).hostname) return { ok: false, reason: "hostname_mismatch" };
+    return { ok: true };
+  } catch {
+    return { ok: false, reason: "siteverify_unreachable" };
+  }
+}

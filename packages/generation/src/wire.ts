@@ -58,6 +58,10 @@ export const SectionWire = z.discriminatedUnion("kind", [
 ]);
 export type SectionWire = z.infer<typeof SectionWire>;
 
+/** Scene descriptions for contextual images: English for the image model, alt text in the site's default language. */
+export const ImageSceneWire = z.object({ slot: z.enum(["hero", "about", "gallery"]), scene: z.string(), alt: z.string() });
+export type ImageSceneWire = z.infer<typeof ImageSceneWire>;
+
 export const ContentWire = z.object({
   tagline: z.string(),
   footerText: z.string(),
@@ -73,6 +77,7 @@ export const ContentWire = z.object({
     }),
   ),
   blogPosts: z.array(z.object({ title: z.string(), slug: z.string(), excerpt: z.string(), seoDescription: z.string(), paragraphs: z.array(z.string()) })),
+  imageScenes: z.array(ImageSceneWire).optional(),
 });
 export type ContentWire = z.infer<typeof ContentWire>;
 
@@ -130,6 +135,7 @@ export const ContentFlatWire = z.object({
   brandVoice: z.object({ summary: z.string(), traits: z.array(z.string()), do: z.array(z.string()), dont: z.array(z.string()) }),
   pages: z.array(z.object({ id: z.enum(["home", "about", "services", "pricing", "gallery", "faq", "contact", "blog"]), navLabel: z.string(), slug: z.string(), seoTitle: z.string(), seoDescription: z.string(), sections: z.array(FlatSection) })),
   blogPosts: z.array(z.object({ title: z.string(), slug: z.string(), excerpt: z.string(), seoDescription: z.string(), paragraphs: z.array(z.string()) })),
+  imageScenes: z.array(ImageSceneWire).describe("Exactly 5: 1 hero, 1 about, 3 gallery"),
 });
 export type ContentFlatWire = z.infer<typeof ContentFlatWire>;
 

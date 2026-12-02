@@ -25,6 +25,10 @@ export function publishIssues(s: Site): string[] {
     if (!sec.visible) continue;
     if (Object.values(sec.provenance).includes("placeholder")) issues.push(`${p.id}/${sec.id} still has placeholder content`);
     if (sec.kind === "testimonials" && JSON.stringify(sec.content).includes('"isSample":true')) issues.push(`${p.id}/${sec.id} contains sample testimonials`);
+    if (sec.kind === "gallery") {
+      const ids = new Set(Object.values(sec.content).flatMap((c) => c.images.map((i) => i.assetId)));
+      if (s.assets.some((a) => a.kind === "generated" && ids.has(a.id))) issues.push(`${p.id}/${sec.id} shows AI example images: replace them with your own photos or hide the gallery`);
+    }
   }
   return issues;
 }

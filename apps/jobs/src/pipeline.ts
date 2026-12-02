@@ -11,7 +11,7 @@ import {
 } from "@siteforge/db";
 import { renderSite, renderConceptSvg, type RenderedFile } from "@siteforge/renderer";
 import { buildBrandKit, brandZip, type FontSet, type Rasterizer } from "@siteforge/brand";
-import { ProviderError, type Deployer, type StaticFile, type TextProvider, type StructuredResult } from "@siteforge/providers";
+import { ProviderError, type Deployer, type ImageProvider, type StaticFile, type TextProvider, type StructuredResult } from "@siteforge/providers";
 import {
   generateConcepts, generateContent, assembleSite, extractStrings, translateStrings, applyTranslations, proposeEdit, illustrationSvg, motifFor,
   type CallRecord, type ContentWire,
@@ -39,6 +39,8 @@ export interface Deps {
   pagesPrefix: string;
   /** Fetch used to verify deployments (real network in staging). */
   verifyFetch: typeof fetch;
+  /** Contextual image generation; null = illustrations only (local, tests). */
+  images: ImageProvider | null;
 }
 
 /** Errors that must not be retried by the workflow engine. */
@@ -214,9 +216,16 @@ async function runBuild(d: Deps, step: Step, job: JobRow, input: { conceptId: st
       const ext = p.mime === "image/png" ? "png" : p.mime === "image/webp" ? "webp" : p.mime === "image/svg+xml" ? "svg" : "jpg";
       list.push({ id: `photo-${i + 1}`, kind: "upload", file: `assets/photo-${p.sha256.slice(0, 12)}.${ext}`, mime: p.mime as SiteAsset["mime"], width: p.width, height: p.height, alt: { [q.defaultLocale]: `${q.businessName} photo ${i + 1}` }, sha256: p.sha256, storageKey: p.storage_key, licence: "Customer supplied" });
     }
-    // Deterministic illustrations fill the hero/gallery when photos are missing.
-    const needed = Math.max(0, 4 - list.length);
+    // Missing photos: contextual AI images when enabled (labelled as examples), otherwise deterministic illustrations.
+    // Order matters for assembly: hero, about, then gallery.
+    const needed = Math.max(0, 5 - list.length);
+    const generated = needed > 0 ? await generateSiteImages(d, job, imageScenesFor(content, q, needed)) : [];
     for (let i = 0; i < needed; i++) {
+      const g = generated[i];
+      if (g) {
+        list.push({ id: `img-${i + 1}`, kind: "generated", file: `assets/gen-${g.sha.slice(0, 12)}.${g.mime === "image/webp" ? "webp" : "jpg"}`, mime: g.mime, width: g.width, height: g.height, alt: { [q.defaultLocale]: g.alt }, sha256: g.sha, storageKey: g.storageKey, licence: d.images!.licence });
+        continue;
+      }
       const svg = illustrationSvg(brief, i + 1, 1200, 900, motifFor(`${q.industry ?? ""} ${q.description}`));
       const sha = await sha256Hex(svg);
       const storageKey = key(job.tenant_id, projectId, `assets/${sha}.svg`);
@@ -295,6 +304,38 @@ async function runBuild(d: Deps, step: Step, job: JobRow, input: { conceptId: st
   // Design-guideline lint (docs/design/DESIGN_PLAYBOOK.md), recorded for quality tracking; never blocks a build.
   const lint = lintContent(content, playbookFor(q));
   return { revisionId: revision.id, revisionVersion: revision.version, deployment: dep, translationsMissing: translationReport, source: d.text.name, guidelines: { playbook: playbookFor(q).id, score: lint.score, issues: lint.issues.slice(0, 20) } };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Contextual images (Workers AI). Never fails a build: any slot that fails falls back to an illustration.
+
+const IMAGE_STYLE = "Photorealistic editorial photograph, natural light, true-to-life colours, 35mm lens. No identifiable faces, no text, no signage, no logos, no watermarks.";
+const cleanScene = (s: string) => s.replace(/[\u0000-\u001F<>{}]/g, " ").replace(/\s+/g, " ").trim().slice(0, 500);
+
+export function imageScenesFor(content: ContentWire, q: QuestionnaireSubmit, n: number): { scene: string; alt: string }[] {
+  const scenes = content.imageScenes ?? [];
+  const ordered = [...scenes.filter((x) => x.slot === "hero"), ...scenes.filter((x) => x.slot === "about"), ...scenes.filter((x) => x.slot === "gallery")]
+    .filter((x) => x.scene.trim())
+    .map((x) => ({ scene: cleanScene(x.scene), alt: x.alt.trim().slice(0, 120) || q.businessName }));
+  const fallback = { scene: cleanScene(`A realistic, typical scene for a ${q.industry ?? "small business"} in ${q.region ?? "New Zealand"}: ${q.description.slice(0, 200)}`), alt: q.businessName };
+  return Array.from({ length: n }, (_, i) => ordered[i] ?? fallback);
+}
+
+async function generateSiteImages(d: Deps, job: JobRow, scenes: { scene: string; alt: string }[]) {
+  if (!d.images || !(await flagEnabled(d.db, "ai_images")) || !(await flagEnabled(d.db, "ai_generation"))) return [];
+  const provider = d.images;
+  const results = await Promise.allSettled(scenes.map((sc) => provider.generate(`${sc.scene} ${IMAGE_STYLE}`)));
+  const out: ({ sha: string; storageKey: string; width: number; height: number; alt: string; mime: "image/jpeg" | "image/webp" } | null)[] = [];
+  for (const [i, r] of results.entries()) {
+    if (r.status !== "fulfilled") { console.log(JSON.stringify({ event: "image_failed", jobId: job.id, slot: i, error: String(r.reason).slice(0, 200) })); out.push(null); continue; }
+    const img = r.value;
+    const sha = await sha256Hex(img.bytes);
+    const storageKey = key(job.tenant_id, job.project_id!, `assets/${sha}.${img.mime === "image/webp" ? "webp" : "jpg"}`);
+    await d.files.put(storageKey, img.bytes, { httpMetadata: { contentType: img.mime } });
+    await recordCost(d.db, { tenantId: job.tenant_id, jobId: job.id, operationKey: `${job.id}:image:${i}:${sha}`, category: "ai_image", provider: provider.name, model: img.model, stage: "site_images", inputTokens: 0, outputTokens: 0, costMicros: img.costMicros, estimated: true });
+    out.push({ sha, storageKey, width: img.width, height: img.height, alt: scenes[i]!.alt, mime: img.mime });
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------

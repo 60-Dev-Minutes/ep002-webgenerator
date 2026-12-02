@@ -149,4 +149,23 @@ Limits:
 - Arm A already uses the new wire format and renderer (for example numbered process steps), so the difference
   measures the prompts and playbooks rather than the full change.
 
-Status (2026-12-02): awaiting operator review of the side-by-side report before staging switches to v1.1.
+Status (2026-12-02, 15:00): live on staging. The operator asked for the updated demo video on the new version, which was taken as approval.
+
+## 10. Contextual images (content-v3.2, added 2026-12-02)
+
+The abstract illustrations looked "too fictional" (operator feedback). Generated sites now get contextual,
+photo-like images.
+
+| Rule | Applied |
+|---|---|
+| The customer's own photos always come first. AI images only fill missing slots (hero, about, 3 gallery) | **Code** (`site_assets` step) |
+| Claude writes 5 scene briefs from the questionnaire, region and concept (`imageScenes`: an English scene plus alt text in the site language). No identifiable faces, text, signage, logos or brand names | **Prompt** (content-v3.2) + **code** (fixed style suffix; scenes are cleaned and clipped to 500 characters) |
+| Model: FLUX.1 [schnell] (Apache-2.0) on Cloudflare Workers AI, through a binding (no extra vendor or key). About US$0.001 per image | **Code** (`WorkersAiImageProvider`), cost recorded as `ai_image` |
+| Re-encoded from JPEG to WebP q72 in the Worker (jSquash WASM): about 500 KB → 50–100 KB. The demo site went from 2.6 MB to 345 KB, and Lighthouse mobile performance from 80 to 100 | **Code** (`image-optimize.ts`) |
+| AI images are illustrative. Gallery images carry an "Example image" label (localised), their caption is their own description, and they're a publish gate: replace them or hide the gallery before going live | **Code** (renderer, `publishIssues`) |
+| Asset licence text states the images are AI-generated and not the business's own work | **Code** |
+| Any image failure falls back to an illustration for that slot; a build never fails because of images. `ai_images` flag plus the `ai_generation` kill switch | **Code** |
+
+Why not stock photos: the Unsplash API requires hotlinking from Unsplash's CDN, attribution and production
+approval, which conflicts with self-contained, exportable sites under a strict CSP. Stock photos are also generic
+and shared with competitors. Generated images are specific to the business and region, and are clearly labelled.

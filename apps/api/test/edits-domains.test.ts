@@ -157,3 +157,27 @@ describe("security review regressions", () => {
     expect(r.status).toBe(403); // needs explicit credit confirmation: the free batch was already used
   });
 });
+
+describe("plan interest (pre-launch)", () => {
+  it("records interest, notifies the operator with the escaped note, and is per-user idempotent", async () => {
+    await seedFlags();
+    const cookie = await signIn(`interest+${Date.now()}@example.test`);
+    const plans = (await (await api("/api/v1/plans", { cookie })).json()) as { mode: string; plans: { code: string; interest: boolean; purchasable: boolean }[] };
+    expect(plans.mode).toBe("interest");
+    expect(plans.plans.find((p) => p.code === "starter")).toMatchObject({ interest: true, purchasable: false });
+    expect(plans.plans.find((p) => p.code === "free")?.interest).toBe(false);
+
+    const bad = await api("/api/v1/billing/interest", { method: "POST", cookie, json: { plan: "enterprise" } });
+    expect(bad.status).toBe(422);
+    const r = await api("/api/v1/billing/interest", { method: "POST", cookie, json: { plan: "business", note: "Two sites <b>please</b>" } });
+    expect(r.status).toBe(200);
+    await api("/api/v1/billing/interest", { method: "POST", cookie, json: { plan: "business" } });
+    const rows = await env.DB.prepare("SELECT plan, note, submissions, notify_result FROM plan_interest WHERE note LIKE 'Two sites%'").all();
+    expect(rows.results).toEqual([{ plan: "business", note: "Two sites <b>please</b>", submissions: 2, notify_result: "sent" }]);
+    const outbox = (await (await api("/api/v1/dev/outbox")).json()) as { items: { to: string; subject: string; text: string }[] };
+    const mail = outbox.items.filter((m) => m.to === "ops@example.test").at(-1)!;
+    expect(mail.subject).toMatch(/interest in Business/);
+    expect(mail.text).toContain("Two sites <b>please</b>");
+    expect((await api("/api/v1/billing/interest", { method: "POST", json: { plan: "starter" } })).status).toBe(401);
+  });
+});

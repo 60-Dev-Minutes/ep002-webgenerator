@@ -6,9 +6,10 @@ import { parseOpsConfig, type RuntimeEnvironment } from "@siteforge/contracts";
 import { FontSet } from "@siteforge/brand";
 import {
   AnthropicTextProvider, CloudflarePagesDeployer, FixtureDeployer, CloudflareRegistrar, FixtureRegistrar,
-  CloudflarePagesDomains, FixtureDomains, DohResolver, type Registrar, type TextProvider, type RegistrantContact,
+  CloudflarePagesDomains, FixtureDomains, DohResolver, type Registrar, type TextProvider, type RegistrantContact, WorkersAiImageProvider, type AiBinding,
 } from "@siteforge/providers";
 import { FixtureTextProvider } from "@siteforge/generation";
+import { jpegToWebp } from "./image-optimize.js";
 import { getJobById, run, all, nowIso, strandedJobs, flagEnabled, first, getRevision } from "@siteforge/db";
 import { runJob, buildBundle, FatalJobError, type Deps, type Step } from "./pipeline.js";
 import { zipSync } from "fflate";
@@ -32,6 +33,10 @@ export interface JobsEnv {
   CF_PAGES_TOKEN?: string;
   CF_REGISTRAR_TOKEN?: string;
   OPS_CONFIG?: string;
+  /** Workers AI binding (staging/production only). */
+  AI?: AiBinding;
+  /** "workers_ai" enables contextual images; anything else = illustrations only. */
+  IMAGE_MODE?: string;
 }
 
 let wasmReady: Promise<void> | null = null;
@@ -67,6 +72,7 @@ export function buildDeps(env: JobsEnv): Deps {
     publicApiOrigin: env.PUBLIC_API_ORIGIN,
     pagesPrefix: env.PAGES_PROJECT_PREFIX,
     verifyFetch: (input, init) => fetch(input, init),
+    images: env.AI && env.IMAGE_MODE === "workers_ai" ? new WorkersAiImageProvider(env.AI, undefined, undefined, jpegToWebp) : null,
   };
 }
 

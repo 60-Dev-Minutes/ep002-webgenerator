@@ -22,7 +22,7 @@ body{margin:0;width:1920px;height:1080px;background:radial-gradient(1200px 700px
 .t .k{color:#facc15;font-size:26px;margin-top:30px}
 .phone{position:absolute;left:${PHONE.x - 22}px;top:${PHONE.y - 22}px;width:${PHONE.w + 44}px;height:${PHONE.h + 44}px;border-radius:64px;background:#1c1c1e;box-shadow:0 40px 90px rgba(0,0,0,.6),inset 0 0 0 3px #3a3a3c}
 .screen{position:absolute;left:22px;top:22px;width:${PHONE.w}px;height:${PHONE.h}px;border-radius:44px;background:#000}</style></head>
-<body><div class="t"><h2>Mobile-ready out of the box</h2><p>Every generated site is responsive, accessible (WCAG 2.2 AA checks) and fast: Lighthouse mobile performance 99.</p><div class="k">Harbourline Builders · fictional demo business</div></div><div class="phone"><div class="screen"></div></div></body></html>`);
+<body><div class="t"><h2>Mobile-ready out of the box</h2><p>Every generated site is responsive, accessible (WCAG 2.2 AA checks) and fast: Lighthouse mobile performance and accessibility 100.</p><div class="k">Harbourline Builders · fictional business · AI example images</div></div><div class="phone"><div class="screen"></div></div></body></html>`);
 await p.screenshot({ path: `${OUT}/bg-mobile.png` });
 await b.close();
 

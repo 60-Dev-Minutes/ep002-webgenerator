@@ -33,6 +33,8 @@ export const OpsConfigSchema = z
     exportGraceDays: z.number().int().positive().default(30),
     /** Staging/demo: only these addresses receive email. null = no restriction (production only). */
     emailAllowlist: z.array(z.string()).nullable().default([]),
+    /** Operator inbox for internal notifications (plan interest). Kept in the secret, not in the public repo. */
+    operatorEmail: z.email().nullable().default(null),
     /** Platform-owned hostnames that customers may never attach. */
     platformDomains: z.array(z.string()).default(["kratt.nz"]),
     /** Operator-controlled test hostnames exempt from the reserved list. Ignored in production. */
@@ -73,5 +75,7 @@ export const FLAGS = [
   "custom_domains",
   "live_publishing",
   "real_contact_forms",
+  "plan_interest", // paid plans collect "register interest" instead of Stripe checkout
+  "ai_images", // contextual AI images (Workers AI) instead of abstract illustrations
 ] as const;
 export type Flag = (typeof FLAGS)[number];

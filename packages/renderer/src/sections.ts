@@ -104,7 +104,11 @@ function gallery(s: SectionOf<"gallery">, ctx: RenderContext, alt: boolean): Htm
   const c = contentFor(s, ctx);
   if (!c) return raw("");
   return html`<section class="s gallery-s ${alt ? "alt" : ""}" id="${s.id}"><div class="wrap"><h2${f(ctx, "heading")}>${c.heading}</h2>${c.intro ? html`<p class="lead">${c.intro}</p>` : ""}<ul class="gallery ${s.variant}">${c.images.map(
-    (im) => html`<li><figure>${img(ctx, im.assetId)}${im.caption ? html`<figcaption>${im.caption}</figcaption>` : ""}</figure></li>`,
+    (im) => {
+      // AI-generated gallery images are examples, never presented as the business's own work.
+      const example = ctx.site.assets.find((a) => a.id === im.assetId)?.kind === "generated";
+      return html`<li><figure>${img(ctx, im.assetId)}${im.caption || example ? html`<figcaption>${example ? html`<span class="example-flag">${ctx.t.exampleImage}</span> ` : ""}${im.caption ?? ""}</figcaption>` : ""}</figure></li>`;
+    },
   )}</ul></div></section>`;
 }
 

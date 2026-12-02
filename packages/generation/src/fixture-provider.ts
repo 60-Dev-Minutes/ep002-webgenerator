@@ -107,5 +107,5 @@ function editFixture(input: string): EditWire {
 }
 
 function toFlat(c: ContentWire): ContentFlatWire {
-  return { ...c, pages: c.pages.map((p) => ({ ...p, sections: p.sections.map(sectionToFlat) })) };
+  return { ...c, imageScenes: c.imageScenes ?? [], pages: c.pages.map((p) => ({ ...p, sections: p.sections.map(sectionToFlat) })) };
 }

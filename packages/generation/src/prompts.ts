@@ -35,7 +35,7 @@ Task: propose THREE distinct visual directions (concepts) for the business's web
 - rationale: 2–3 sentences in English explaining why the direction suits these visitors and their questions.`,
   },
   content: {
-    version: "content-v3.1",
+    version: "content-v3.2",
     system: `${SHARED_RULES}
 
 ${GENERAL_RULES}
@@ -54,7 +54,8 @@ Task: write the website content for the chosen visual direction, in the site's D
   pricing = items {title = tier name, text = features separated by ";", extra = price only if given in the data},
   note = disclaimer. gallery = items {title = caption}. contact = heading, subheading (intro), ctaLabel (submit button),
   note (consent text), body (thank-you message). cta = heading, body, ctaLabel/ctaHref. Leave unused fields as "".
-- blogPosts: only when the data requests a blog. Then write 2 short, generally useful, non-promotional articles of 3–5 paragraphs each, with no invented facts or statistics.`,
+- blogPosts: only when the data requests a blog. Then write 2 short, generally useful, non-promotional articles of 3–5 paragraphs each, with no invented facts or statistics.
+- imageScenes: exactly 5 photo briefs for an image generator: 1 "hero", 1 "about", 3 "gallery". scene (English, 25–60 words): one concrete, realistic scene typical of this kind of business, its region and its customers: setting, materials, time of day, light. Vary the subjects. Never identifiable people or faces (hands or figures from behind at most), no text, signs, logos or brand names, no named real places other than the region. alt: a plain description of the image in the site's default language, at most 120 characters.`,
   },
   translate: {
     version: "translate-v1",

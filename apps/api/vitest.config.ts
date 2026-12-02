@@ -54,6 +54,7 @@ export default defineConfig(async () => {
             SUBSCRIBER_HMAC_KEY: "test-hmac-key-0123456789abcdef",
             STRIPE_PRICE_STARTER: "price_starter_test",
             STRIPE_PRICE_BUSINESS: "price_business_test",
+            OPS_CONFIG: JSON.stringify({ operatorEmail: "ops@example.test" }),
           },
           outboundService: outbound,
           workers: [{ name: "siteforge-jobs", modules: true, script: JOBS_STUB, compatibilityDate: "2026-11-30" }],

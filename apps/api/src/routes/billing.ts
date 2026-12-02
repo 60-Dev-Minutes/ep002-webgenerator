@@ -4,7 +4,7 @@ import Stripe from "stripe";
 import { AppError, INDICATIVE_NZD_MONTHLY, PLAN_CAPABILITIES, type PlanCode } from "@siteforge/contracts";
 import { first, run, all, newId, nowIso, addSeconds, upsertStripeEntitlement, audit, auditStmt, flagEnabled } from "@siteforge/db";
 import type { AppContext, ApiEnv } from "../env.js";
-import { body, idempotencyKey, ops, requireUser, tctx } from "../http.js";
+import { body, idempotencyKey, mailer, ops, requireUser, tctx, verifyTurnstile } from "../http.js";
 
 /** Fixed-window limiter: true if this key hasn't been used in the current window. */
 export async function allowOnce(db: D1Database, key: string, windowS: number, max = 1): Promise<boolean> {
@@ -30,13 +30,77 @@ const planForPrice = (env: ApiEnv, priceId: string | undefined): PlanCode | null
 
 export const billing = new Hono<AppContext>();
 
-billing.get("/plans", (c) =>
-  c.json({
-    currencyNote: "Indicative NZD prices, shown for information. Checkout uses approved USD prices and is in TEST MODE.",
+billing.get("/plans", async (c) => {
+  // Pre-launch: paid plans collect interest instead of taking (test) payments.
+  const mode = (await flagEnabled(c.env.DB, "plan_interest")) ? "interest" : "checkout";
+  return c.json({
+    mode,
+    currencyNote: mode === "interest" ? "Indicative NZD prices. Paid plans aren't on sale yet: register your interest and we'll contact you." : "Indicative NZD prices, shown for information. Checkout uses approved USD prices and is in TEST MODE.",
     testMode: c.env.ENVIRONMENT !== "production",
-    plans: (Object.keys(PLAN_CAPABILITIES) as PlanCode[]).map((p) => ({ code: p, indicativeMonthlyNzdMinor: INDICATIVE_NZD_MONTHLY[p], capabilities: PLAN_CAPABILITIES[p], purchasable: (p === "starter" || p === "business") && !!priceFor(c.env, p) })),
-  }),
-);
+    plans: (Object.keys(PLAN_CAPABILITIES) as PlanCode[]).map((p) => ({
+      code: p, indicativeMonthlyNzdMinor: INDICATIVE_NZD_MONTHLY[p], capabilities: PLAN_CAPABILITIES[p],
+      purchasable: mode === "checkout" && (p === "starter" || p === "business") && !!priceFor(c.env, p),
+      interest: mode === "interest" && (p === "starter" || p === "business"),
+    })),
+  });
+});
+
+const InterestBody = z.object({
+  plan: z.enum(["starter", "business"]),
+  note: z.string().trim().max(1000).optional(),
+  captchaToken: z.string().max(2048).optional(),
+}).strict();
+
+const escHtml = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
+
+/** Register interest in a paid plan: captcha-protected, rate-limited, stored, and emailed to the operator. */
+billing.post("/interest", requireUser(), async (c) => {
+  const ctx = tctx(c);
+  const user = c.get("user")!;
+  if (!(await flagEnabled(c.env.DB, "plan_interest"))) throw new AppError("FEATURE_DISABLED", "Registering interest isn't open right now");
+  const req = await body(c, InterestBody);
+  const ip = c.req.header("cf-connecting-ip");
+  const captcha = await verifyTurnstile(c.env, req.captchaToken, "plan-interest", ip);
+  if (!captcha.ok) {
+    await audit(c.env.DB, { actorType: "user", actorId: ctx.userId, tenantId: ctx.tenantId, action: "billing.interest", targetType: "plan", targetId: req.plan, outcome: "denied", requestId: ctx.requestId, detail: { reason: captcha.reason } });
+    throw new AppError("FORBIDDEN", "The security check didn't complete. Please try again.");
+  }
+  if (!(await allowOnce(c.env.DB, `interest:${ctx.userId}`, 3600, 5))) throw new AppError("RATE_LIMITED", "Too many requests. Please try again later.");
+
+  const now = nowIso();
+  const id = newId("int");
+  await run(
+    c.env.DB,
+    `INSERT INTO plan_interest (id, tenant_id, user_id, plan, note, created_at, updated_at) VALUES (?,?,?,?,?,?,?)
+     ON CONFLICT(user_id, plan) DO UPDATE SET note = COALESCE(excluded.note, plan_interest.note), submissions = plan_interest.submissions + 1, updated_at = excluded.updated_at`,
+    id, ctx.tenantId, ctx.userId, req.plan, req.note || null, now, now,
+  );
+  const row = (await first<{ id: string; submissions: number; note: string | null }>(c.env.DB, "SELECT id, submissions, note FROM plan_interest WHERE user_id = ? AND plan = ?", ctx.userId, req.plan))!;
+
+  const to = ops(c.env).operatorEmail;
+  let notify: { ok: boolean; reason?: string } = { ok: false, reason: "no_operator_email" };
+  if (to) {
+    const planName = req.plan === "starter" ? "Starter" : "Business";
+    const projects = (await first<{ n: number }>(c.env.DB, "SELECT COUNT(*) AS n FROM projects WHERE tenant_id = ? AND status != 'archived'", ctx.tenantId))?.n ?? 0;
+    const lines = [
+      `${user.email} registered interest in the ${planName} plan (${c.env.ENVIRONMENT}).`,
+      `Projects: ${projects} · Submission #${row.submissions} for this plan`,
+      row.note ? `Note: ${row.note}` : "No note.",
+      `Reply directly to ${user.email}.`,
+    ];
+    const r = await mailer(c.env).send({
+      to,
+      subject: `SiteForge: interest in ${planName} from ${user.email}`,
+      text: lines.join("\n\n"),
+      html: `<p>${lines.map(escHtml).join("</p><p>")}</p>`,
+    });
+    notify = r.ok ? { ok: true } : { ok: false, reason: r.reason };
+  }
+  await run(c.env.DB, "UPDATE plan_interest SET notified_at = ?, notify_result = ? WHERE id = ?", notify.ok ? now : null, notify.ok ? "sent" : (notify.reason ?? "failed").slice(0, 100), row.id);
+  await audit(c.env.DB, { actorType: "user", actorId: ctx.userId, tenantId: ctx.tenantId, action: "billing.interest", targetType: "plan", targetId: req.plan, outcome: "success", requestId: ctx.requestId, detail: { notified: notify.ok } });
+  console.log(JSON.stringify({ event: "plan_interest", plan: req.plan, notified: notify.ok, reason: notify.reason ?? null }));
+  return c.json({ ok: true, plan: req.plan });
+});
 
 billing.post("/checkout", requireUser(), async (c) => {
   const ctx = tctx(c);

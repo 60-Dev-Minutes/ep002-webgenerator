@@ -212,6 +212,6 @@ dev.use("*", async (c, next) => {
 });
 dev.get("/outbox", (c) => c.json({ items: localMailer.outbox.slice(-20).map((m) => ({ to: m.to, subject: m.subject, text: m.text })) }));
 dev.post("/seed-flags", async (c) => {
-  for (const f of ["ai_generation", "deployments", "public_signup", "stripe_checkout", "registrar_sandbox", "custom_domains"] as const) await setFlag(c.env.DB, f, true, "dev", "local development");
+  for (const f of ["ai_generation", "deployments", "public_signup", "stripe_checkout", "registrar_sandbox", "custom_domains", "plan_interest"] as const) await setFlag(c.env.DB, f, true, "dev", "local development");
   return c.json({ ok: true });
 });

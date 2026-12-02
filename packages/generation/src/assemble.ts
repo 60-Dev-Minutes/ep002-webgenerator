@@ -79,7 +79,9 @@ export function assembleSite(a: AssembleInput): Site {
         return { ...base, variant: w.steps ? "steps" : base.variant, kind: "features", provenance: prov, content: c({ heading: clip(w.heading, 160), intro: clip(w.intro, 400) || undefined, items: w.items.slice(0, 12).map((x) => ({ title: clip(x.title, 120), description: clip(x.description, 400) })) }) } as Section;
       case "gallery":
         if (gallery.length === 0) return null;
-        return { ...base, kind: "gallery", provenance: prov, content: c({ heading: clip(w.heading, 160), intro: clip(w.intro, 400) || undefined, images: gallery.slice(0, 24).map((g, i) => ({ assetId: g.id, caption: clip(w.captions[i], 120) || undefined })) }) } as Section;
+        // The about section shows gallery[0]; don't repeat it in the gallery when there are others.
+        const shown = gallery.length > 1 ? gallery.slice(1) : gallery;
+        return { ...base, kind: "gallery", provenance: prov, content: c({ heading: clip(w.heading, 160), intro: clip(w.intro, 400) || undefined, images: shown.slice(0, 24).map((g, i) => ({ assetId: g.id, caption: clip(g.kind === "generated" ? g.alt[L] : w.captions[i], 120) || undefined })) }) } as Section;
       case "testimonials": {
         const real = q.testimonials ?? [];
         const items = real.length

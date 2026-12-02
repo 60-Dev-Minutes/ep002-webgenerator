@@ -1,48 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Mail } from "lucide-react";
 import { Alert, Button, Field, Input } from "../components/ui.js";
-
-interface TurnstileApi {
-  render(el: HTMLElement, opts: { sitekey: string; action: string; callback: (t: string) => void; "expired-callback": () => void; "error-callback": () => void }): string;
-  reset(id?: string): void;
-}
-declare global {
-  interface Window { turnstile?: TurnstileApi }
-}
-
-/** Loads Cloudflare Turnstile only when the server provides a site key (staging/production). */
-function useTurnstile(container: React.RefObject<HTMLDivElement | null>) {
-  const [siteKey, setSiteKey] = useState<string | null | undefined>(undefined);
-  const [token, setToken] = useState<string | null>(null);
-  const widget = useRef<string | null>(null);
-  useEffect(() => {
-    fetch("/api/public-config").then((r) => r.json()).then((c: { turnstileSiteKey: string | null }) => setSiteKey(c.turnstileSiteKey)).catch(() => setSiteKey(null));
-  }, []);
-  useEffect(() => {
-    if (!siteKey || !container.current) return;
-    const render = () => {
-      if (!window.turnstile || !container.current || widget.current) return;
-      widget.current = window.turnstile.render(container.current, { sitekey: siteKey, action: "sign-in", callback: setToken, "expired-callback": () => setToken(null), "error-callback": () => setToken(null) });
-    };
-    if (window.turnstile) render();
-    else {
-      const s = document.createElement("script");
-      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-      s.async = true;
-      s.onload = render;
-      document.head.appendChild(s);
-    }
-  }, [siteKey, container]);
-  const reset = () => { setToken(null); if (widget.current) window.turnstile?.reset(widget.current); };
-  return { required: !!siteKey, ready: siteKey !== undefined, token, reset };
-}
+import { useTurnstile } from "../components/Turnstile.js";
 
 export function SignIn() {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  const captcha = useTurnstile(box);
+  const captcha = useTurnstile(box, "sign-in");
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setState("sending");
