@@ -7,6 +7,19 @@ export const GoalSchema = z.enum(["leads", "information", "sales_enquiries", "po
 export const CtaTypeSchema = z.enum(["contact_form", "call", "email", "visit", "external_link"]);
 export const ToneSchema = z.enum(["friendly", "professional", "playful", "luxurious", "technical", "warm", "bold", "calm"]);
 
+const contactFields = {
+  phone: safeText(40).optional(),
+  address: safeText(300).optional(),
+  mapUrl: SafeUrlSchema.optional().or(z.literal("")),
+  bookingUrl: SafeUrlSchema.optional().or(z.literal("")),
+};
+/**
+ * Autosave runs while the user is still typing, so a draft accepts a half-typed email ("info@acme").
+ * The submit schema requires a valid address before generation.
+ */
+const ContactDraftSchema = z.object({ email: safeText(254).optional(), ...contactFields }).strict();
+const ContactSubmitSchema = z.object({ email: z.email("Enter a valid email address, e.g. hello@example.com").max(254).optional().or(z.literal("")), ...contactFields }).strict();
+
 /**
  * Draft questionnaire: every field optional so autosave can store partial input.
  * `QuestionnaireSubmitSchema` enforces the minimum required for generation.
@@ -22,16 +35,7 @@ export const QuestionnaireDraftSchema = z
     region: safeText(200).optional(),
     goals: z.array(GoalSchema).max(5).optional(),
     ctaType: CtaTypeSchema.optional(),
-    contact: z
-      .object({
-        email: z.email().max(254).optional().or(z.literal("")),
-        phone: safeText(40).optional(),
-        address: safeText(300).optional(),
-        mapUrl: SafeUrlSchema.optional().or(z.literal("")),
-        bookingUrl: SafeUrlSchema.optional().or(z.literal("")),
-      })
-      .strict()
-      .optional(),
+    contact: ContactDraftSchema.optional(),
     pages: z.array(z.enum(["home", "about", "services", "pricing", "gallery", "testimonials", "faq", "contact", "blog"])).max(9).optional(),
     singlePage: z.boolean().optional(),
     existingCopy: safeText(10000).optional(),
@@ -69,6 +73,7 @@ export const QuestionnaireSubmitSchema = QuestionnaireDraftSchema.extend({
   goals: z.array(GoalSchema).min(1).max(5),
   defaultLocale: LocaleSchema,
   locales: z.array(LocaleSchema).min(1).max(6),
+  contact: ContactSubmitSchema.optional(),
 }).superRefine((q, ctx) => {
   if (!q.locales.includes(q.defaultLocale)) ctx.addIssue({ code: "custom", path: ["locales"], message: "Locales must include the default locale" });
   const hasUploads = Boolean(q.logoAssetId) || (q.photoAssetIds?.length ?? 0) > 0;

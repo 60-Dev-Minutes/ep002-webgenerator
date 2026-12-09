@@ -58,6 +58,15 @@ describe("questionnaire + uploads (A01)", () => {
     expect(got.version).toBe(2);
     expect(got.data.businessName).toBe("Kōwhai Garden Studio");
   });
+  it("autosaves a half-typed contact email but blocks generation until it is valid", async () => {
+    const put = await api(`/api/v1/projects/${projectA}/questionnaire`, { method: "PUT", cookie: A, json: { baseVersion: 2, data: { ...fullQuestionnaire, contact: { email: "info@kowhai" } } } });
+    expect(put.status).toBe(200);
+    const v = (await (await api(`/api/v1/projects/${projectA}/questionnaire/validate`, { method: "POST", cookie: A, json: {} })).json()) as { ok: boolean; fieldErrors?: Record<string, string> };
+    expect(v.ok).toBe(false);
+    expect(Object.keys(v.fieldErrors ?? {})).toEqual(["contact.email"]);
+    const fixed = await api(`/api/v1/projects/${projectA}/questionnaire`, { method: "PUT", cookie: A, json: { baseVersion: 3, data: fullQuestionnaire } });
+    expect(fixed.status).toBe(200);
+  });
   it("accepts a real PNG and rejects disguised/hostile files", async () => {
     const up = async (bytes: Uint8Array, name: string, attest = "true") => {
       const fd = new FormData();

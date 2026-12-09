@@ -50,7 +50,7 @@ export function Questionnaire() {
         if (e instanceof ApiError && e.code === "STALE_REVISION") setSave("conflict");
         else {
           setSave("error");
-          if (e instanceof ApiError && e.fieldErrors) setErrors(Object.fromEntries(Object.entries(e.fieldErrors).map(([k, v]) => [k.replace(/^data\./, ""), v[0] ?? ""])));
+          if (e instanceof ApiError && e.fieldErrors) setErrors(toFieldErrors(e.fieldErrors));
         }
       }
     }, 800);
@@ -100,7 +100,10 @@ export function Questionnaire() {
     } catch (e) {
       if (e instanceof ApiError && e.code === "ENTITLEMENT_REQUIRED" && confirm(`${e.message}`)) {
         await api(`/projects/${project.id}/concept-jobs`, { json: { confirmCredit: true }, idem: newIdempotencyKey("concepts") }).then(() => nav(`/projects/${project.id}/concepts`)).catch((x) => setSubmitError(errorMessage(x)));
-      } else setSubmitError(errorMessage(e));
+      } else {
+        if (e instanceof ApiError && e.code === "VALIDATION_FAILED" && e.fieldErrors) setErrors(toFieldErrors(e.fieldErrors));
+        setSubmitError(errorMessage(e));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -108,6 +111,7 @@ export function Questionnaire() {
 
   const saveLabel = { idle: dirty.current ? "Unsaved changes" : version ? "All changes saved" : "", saving: "Saving…", saved: "All changes saved", conflict: "Changed in another tab: reload to continue", error: "Couldn't save. Check the highlighted fields." }[save];
   const err = (k: string) => errors[k];
+  const errorList = Object.entries(errors).filter(([, m]) => m);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
@@ -116,13 +120,13 @@ export function Questionnaire() {
         <Card title="Your business" description="The minimum: name, description, goal and language. Everything else improves the result.">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Business name" required error={err("businessName")}>{(id, d) => <Input id={id} aria-describedby={d} aria-invalid={!!err("businessName")} value={data.businessName ?? ""} onChange={(e) => set("businessName", e.target.value)} maxLength={120} />}</Field>
-            <Field label="Tagline" hint="Optional short slogan">{(id, d) => <Input id={id} aria-describedby={d} value={data.tagline ?? ""} onChange={(e) => set("tagline", e.target.value)} maxLength={160} />}</Field>
-            <Field label="Industry">{(id) => <Input id={id} value={data.industry ?? ""} onChange={(e) => set("industry", e.target.value)} maxLength={120} placeholder="e.g. Landscape design" />}</Field>
-            <Field label="Region you serve">{(id) => <Input id={id} value={data.region ?? ""} onChange={(e) => set("region", e.target.value)} maxLength={200} />}</Field>
+            <Field label="Tagline" hint="Optional short slogan" error={err("tagline")}>{(id, d) => <Input id={id} aria-describedby={d} value={data.tagline ?? ""} onChange={(e) => set("tagline", e.target.value)} maxLength={160} />}</Field>
+            <Field label="Industry" error={err("industry")}>{(id) => <Input id={id} value={data.industry ?? ""} onChange={(e) => set("industry", e.target.value)} maxLength={120} placeholder="e.g. Landscape design" />}</Field>
+            <Field label="Region you serve" error={err("region")}>{(id) => <Input id={id} value={data.region ?? ""} onChange={(e) => set("region", e.target.value)} maxLength={200} />}</Field>
           </div>
           <div className="mt-4 space-y-4">
             <Field label="What does the business do?" required hint="A few sentences. We won't invent facts beyond what you write." error={err("description")}>{(id, d) => <Textarea id={id} aria-describedby={d} aria-invalid={!!err("description")} value={data.description ?? ""} onChange={(e) => set("description", e.target.value)} maxLength={3000} />}</Field>
-            <Field label="Who are your customers?">{(id) => <Textarea id={id} value={data.targetAudience ?? ""} onChange={(e) => set("targetAudience", e.target.value)} maxLength={1000} className="min-h-16" />}</Field>
+            <Field label="Who are your customers?" error={err("targetAudience")}>{(id) => <Textarea id={id} value={data.targetAudience ?? ""} onChange={(e) => set("targetAudience", e.target.value)} maxLength={1000} className="min-h-16" />}</Field>
             <fieldset>
               <legend className="mb-2 text-sm font-medium">Main goals of the website <span className="text-red-600" aria-hidden>*</span></legend>
               <div className="flex flex-wrap gap-2">{GOALS.map(([v, l]) => <Chip key={v} on={(data.goals ?? []).includes(v)} onClick={() => toggle("goals", v, 5)}>{l}</Chip>)}</div>
@@ -133,13 +137,14 @@ export function Questionnaire() {
 
         <Card title="Products and services" description="List what you actually offer. Price notes are only shown if you add them.">
           <ServicesEditor value={data.productsServices ?? []} onChange={(v) => set("productsServices", v)} />
+          {Object.entries(errors).filter(([k]) => k.startsWith("productsServices")).map(([k, m]) => <p key={k} className="mt-2 text-xs font-medium text-red-700" role="alert">{fieldLabel(k)}: {m}</p>)}
         </Card>
 
         <Card title="Contact and preview privacy">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Contact email">{(id) => <Input id={id} type="email" value={data.contact?.email ?? ""} onChange={(e) => set("contact", { ...data.contact, email: e.target.value })} />}</Field>
-            <Field label="Phone">{(id) => <Input id={id} value={data.contact?.phone ?? ""} onChange={(e) => set("contact", { ...data.contact, phone: e.target.value })} maxLength={40} />}</Field>
-            <Field label="Address">{(id) => <Input id={id} value={data.contact?.address ?? ""} onChange={(e) => set("contact", { ...data.contact, address: e.target.value })} maxLength={300} />}</Field>
+            <Field label="Contact email" error={err("contact.email")}>{(id, d) => <Input id={id} type="email" aria-describedby={d} aria-invalid={!!err("contact.email")} value={data.contact?.email ?? ""} onChange={(e) => set("contact", { ...data.contact, email: e.target.value })} />}</Field>
+            <Field label="Phone" error={err("contact.phone")}>{(id) => <Input id={id} value={data.contact?.phone ?? ""} onChange={(e) => set("contact", { ...data.contact, phone: e.target.value })} maxLength={40} />}</Field>
+            <Field label="Address" error={err("contact.address")}>{(id) => <Input id={id} value={data.contact?.address ?? ""} onChange={(e) => set("contact", { ...data.contact, address: e.target.value })} maxLength={300} />}</Field>
             <Field label="Preferred call to action">{(id) => (
               <Select id={id} value={data.ctaType ?? "contact_form"} onChange={(e) => set("ctaType", e.target.value as QuestionnaireDraft["ctaType"])}>
                 <option value="contact_form">Contact form</option><option value="call">Phone call</option><option value="email">Email</option><option value="visit">Visit us</option>
@@ -159,7 +164,7 @@ export function Questionnaire() {
                 {SUPPORTED_CONTENT_LOCALES.map((l) => <option key={l} value={l}>{localeLabel(l)} ({l})</option>)}
               </Select>
             )}</Field>
-            <Field label="Style words" hint="e.g. natural, calm, earthy">{(id) => <Input id={id} value={data.styleDescriptors ?? ""} onChange={(e) => set("styleDescriptors", e.target.value)} maxLength={500} />}</Field>
+            <Field label="Style words" hint="e.g. natural, calm, earthy" error={err("styleDescriptors")}>{(id) => <Input id={id} value={data.styleDescriptors ?? ""} onChange={(e) => set("styleDescriptors", e.target.value)} maxLength={500} />}</Field>
           </div>
           <fieldset className="mt-4">
             <legend className="mb-2 text-sm font-medium">Website languages <span className="text-zinc-500">(translations are drafts until you review them)</span></legend>
@@ -177,7 +182,7 @@ export function Questionnaire() {
           {data.singlePage === false && <div className="mt-3 flex flex-wrap gap-2">{PAGES.map((p) => <Chip key={p} on={(data.pages ?? []).includes(p)} onClick={() => toggle("pages", p, 9)}>{p}</Chip>)}</div>}
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <Field label="Preferred brand colour" hint="Optional">{(id) => <Input id={id} type="color" className="h-10 w-20 p-1" value={data.preferredColors?.[0] ?? "#2F5D50"} onChange={(e) => set("preferredColors", [e.target.value.toUpperCase()])} />}</Field>
-            <Field label="Layout references" hint="Describe or paste links. We store them as text only and never fetch them.">{(id) => <Input id={id} value={(data.layoutReferences ?? []).join(" | ")} onChange={(e) => set("layoutReferences", e.target.value ? e.target.value.split("|").map((x) => x.trim()).slice(0, 5) : [])} />}</Field>
+            <Field label="Layout references" hint="Describe or paste links. We store them as text only and never fetch them." error={Object.entries(errors).find(([k]) => k.startsWith("layoutReferences"))?.[1]}>{(id) => <Input id={id} value={(data.layoutReferences ?? []).join(" | ")} onChange={(e) => set("layoutReferences", e.target.value ? e.target.value.split("|").map((x) => x.trim()).slice(0, 5) : [])} />}</Field>
           </div>
         </Card>
 
@@ -186,6 +191,7 @@ export function Questionnaire() {
             <input type="checkbox" className="mt-1" checked={!!data.uploadRightsAttested} onChange={(e) => set("uploadRightsAttested", e.target.checked)} />
             <span>I own these files or have permission to use them on my website.</span>
           </label>
+          {err("uploadRightsAttested") && <p className="-mt-2 mb-3 text-xs font-medium text-red-700" role="alert">{err("uploadRightsAttested")}</p>}
           <div className="flex flex-wrap gap-3">
             <FileButton label="Upload logo" disabled={!data.uploadRightsAttested} onFile={(f) => upload(f, "logo")} />
             <FileButton label="Upload photos" disabled={!data.uploadRightsAttested} onFile={(f) => upload(f, "photo")} />
@@ -200,7 +206,14 @@ export function Questionnaire() {
           <p className="text-sm text-zinc-600" aria-live="polite">{saveLabel}</p>
           <Button className="mt-3 w-full" onClick={generate} loading={submitting}><Sparkles className="size-4" aria-hidden /> Generate 3 concepts</Button>
           <p className="mt-2 text-xs text-zinc-500">Usually takes 1–3 minutes. Your first concept batch is included.</p>
-          {submitError && <div className="mt-3"><Alert tone="error">{submitError}</Alert></div>}
+          {(submitError || (save === "error" && errorList.length > 0)) && (
+            <div className="mt-3">
+              <Alert tone="error">
+                {submitError}
+                {errorList.length > 0 && <ul className="mt-1 list-disc pl-4 text-xs">{errorList.map(([k, m]) => <li key={k}><strong>{fieldLabel(k)}</strong>: {m}</li>)}</ul>}
+              </Alert>
+            </div>
+          )}
         </Card>
         <Alert tone="info">Missing copy can be suggested by AI and is clearly marked as a placeholder. We never invent reviews, prices or credentials.</Alert>
       </aside>
@@ -208,10 +221,29 @@ export function Questionnaire() {
   );
 }
 
+const LABELS: Record<string, string> = {
+  businessName: "Business name", tagline: "Tagline", industry: "Industry", region: "Region you serve", description: "What does the business do?",
+  targetAudience: "Who are your customers?", goals: "Main goals", "contact.email": "Contact email", "contact.phone": "Phone", "contact.address": "Address",
+  defaultLocale: "Main language", locales: "Website languages", tone: "Tone of voice", pages: "Pages", styleDescriptors: "Style words",
+  preferredColors: "Brand colour", layoutReferences: "Layout references", uploadRightsAttested: "Upload rights", productsServices: "Products and services",
+};
+
+/** Human label for a field path like "contact.email" or "productsServices.2.name". */
+function fieldLabel(key: string): string {
+  const svc = /^productsServices\.(\d+)\.?(\w*)/.exec(key);
+  if (svc) return `Service ${Number(svc[1]) + 1}${svc[2] ? ` ${svc[2] === "priceNote" ? "price" : svc[2]}` : ""}`;
+  return LABELS[key] ?? LABELS[key.split(".")[0]!] ?? (key === "_" || key === "data" ? "Questionnaire" : key);
+}
+
+/** Server field errors (from PUT, keyed "data.x", or /validate) → first message per field path. */
+function toFieldErrors(fe: Record<string, string[] | string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(fe).map(([k, v]) => [k.replace(/^data\.?/, "") || "_", (Array.isArray(v) ? v[0] : v) ?? "Invalid value"]));
+}
+
 function clean(d: QuestionnaireDraft): QuestionnaireDraft {
   const c = { ...d };
   if (c.productsServices) c.productsServices = c.productsServices.filter((s) => s.name.trim());
-  if (c.contact) c.contact = Object.fromEntries(Object.entries(c.contact).filter(([, v]) => v !== "")) as QuestionnaireDraft["contact"];
+  if (c.contact) c.contact = Object.fromEntries(Object.entries(c.contact).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v]).filter(([, v]) => v !== "")) as QuestionnaireDraft["contact"];
   return c;
 }
 
